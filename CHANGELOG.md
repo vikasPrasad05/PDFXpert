@@ -19,6 +19,7 @@ All notable changes to the **PDF Master** desktop utility are documented in this
 ### Changed
 - **Corporate Styling Redesign**: Standardized the visual theme from space-age gradients and glassmorphism glows to a serious, clean corporate design.
   - **Default Light Theme**: Flipped the default application appearance to a clean, crisp Slate light mode.
+  - **Solid Black Dark Theme**: Configured the dark theme to use a premium, solid high-contrast black backdrop and sidebar (`#000000`) for a sleek, OLED-friendly corporate appearance.
   - **Subdued Accents**: Removed glowing neon borders, glowing shadow filters, and gradient logo backdrops.
   - **Unified Cards & Buttons**: Consolidated card hover animations to a simple, tight Royal Blue border outline with minimal lift, and updated buttons to standard flat borders with `6px` radius.
   - **Responsive Theme Search Bar**: Upgraded the top navigation bar and search input box to be fully theme-responsive, replacing hardcoded dark-gray layers with clean slate backgrounds (`#F1F5F9` in Light Mode) and a thin, razor-sharp Royal Blue focus outline.

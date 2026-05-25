@@ -40,14 +40,14 @@
   --glass-blur: none;
 }
 
-/* Packaged Dark Theme Variables (Similar to VS Code / GitHub Dark) */
+/* Packaged Dark Theme Variables (Solid Black Corporate Style) */
 [data-theme="dark"] {
-  --bg-main: #0F172A;
-  --bg-sidebar: #1E293B;
-  --bg-card: #1E293B;
-  --bg-search: #0F172A;
-  --border-color: #334155;
-  --border-hover: #475569;
+  --bg-main: #000000;
+  --bg-sidebar: #000000;
+  --bg-card: #080808;
+  --bg-search: #121212;
+  --border-color: #1F1F1F;
+  --border-hover: #2E2E2E;
   
   --text-primary: #F8FAFC;
   --text-secondary: #94A3B8;
