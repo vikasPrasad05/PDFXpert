@@ -32,6 +32,11 @@ export default function PDFMasterDashboard() {
   const [processingStatus, setProcessingStatus] = useState('');
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [successResult, setSuccessResult] = useState(null);
+  
+  // Custom interactive compression states
+  const [compressMode, setCompressMode] = useState('all'); // 'all' | 'individual'
+  const [activeIndividualIndex, setActiveIndividualIndex] = useState(0);
+  const [individualRatios, setIndividualRatios] = useState({});
 
   // History List
   const [historyItems, setHistoryItems] = useState([]);
@@ -271,6 +276,9 @@ export default function PDFMasterDashboard() {
     setCompareResult(null);
     setPdfContextText('');
     setPdfToImagePages([]);
+    setCompressMode('all');
+    setActiveIndividualIndex(0);
+    setIndividualRatios({});
     setChatHistory([
       { role: 'model', content: 'Hello! I have loaded your PDF context. Ask me anything about the document!' }
     ]);
@@ -316,6 +324,10 @@ export default function PDFMasterDashboard() {
       formData.append('customRanges', splitRanges);
       setProcessingStatus('Splitting PDF segments...');
     } else if (currentView === 'tool-compress') {
+      if (compressMode === 'individual') {
+        const ratiosArray = selectedFiles.map((_, idx) => individualRatios[idx] ?? 40);
+        formData.append('ratios', JSON.stringify(ratiosArray));
+      }
       formData.append('compressRatio', compressRatio);
       setProcessingStatus('Compressing objects streams...');
     } else if (currentView === 'tool-watermark') {
@@ -1124,24 +1136,126 @@ export default function PDFMasterDashboard() {
                           {/* LEFT COLUMN: Files List & compact drag & drop zone */}
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
                             <div className="uploaded-files-panel" style={{ margin: 0, width: '100%' }}>
-                              <h4 style={{ fontFamily: 'Outfit', marginBottom: '16px', fontWeight: 600 }}>Selected Files List</h4>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                {selectedFiles.map((file, idx) => (
-                                  <div key={idx} className="file-preview-row">
-                                    <div className="file-info-col">
-                                      <div className={currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? 'file-icon-image' : 'file-icon-pdf'}>
-                                        {currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? <ImageIcon size={18} /> : <FileText size={18} />}
-                                      </div>
-                                      <div className="file-name-meta">
-                                        <span className="name">{file.name}</span>
-                                        <span className="meta">{(file.size / 1024).toFixed(1)} KB</span>
-                                      </div>
-                                    </div>
-                                    <button className="btn btn-outline" style={{ padding: '6px' }} onClick={() => removeFile(idx)}>
-                                      <Trash2 size={16} style={{ color: 'var(--color-compress)' }} />
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
+                                <h4 style={{ fontFamily: 'Outfit', margin: 0, fontWeight: 600 }}>Selected Files List</h4>
+                                
+                                {currentView === 'tool-compress' && (
+                                  <div style={{
+                                    display: 'flex',
+                                    backgroundColor: 'var(--bg-search)',
+                                    border: '1px solid var(--border-color)',
+                                    borderRadius: '8px',
+                                    padding: '2px',
+                                    gap: '2px'
+                                  }}>
+                                    <button 
+                                      onClick={() => {
+                                        setCompressMode('all');
+                                      }}
+                                      style={{
+                                        border: 'none',
+                                        background: compressMode === 'all' ? 'var(--primary)' : 'transparent',
+                                        color: compressMode === 'all' ? '#ffffff' : 'var(--text-muted)',
+                                        fontSize: '0.7rem',
+                                        fontWeight: 700,
+                                        padding: '4px 10px',
+                                        borderRadius: '6px',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                    >
+                                      Compress All
+                                    </button>
+                                    <button 
+                                      onClick={() => {
+                                        setCompressMode('individual');
+                                        setActiveIndividualIndex(0);
+                                      }}
+                                      style={{
+                                        border: 'none',
+                                        background: compressMode === 'individual' ? 'var(--primary)' : 'transparent',
+                                        color: compressMode === 'individual' ? '#ffffff' : 'var(--text-muted)',
+                                        fontSize: '0.7rem',
+                                        fontWeight: 700,
+                                        padding: '4px 10px',
+                                        borderRadius: '6px',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                    >
+                                      Compress Indiv.
                                     </button>
                                   </div>
-                                ))}
+                                )}
+                              </div>
+
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                {selectedFiles.map((file, idx) => {
+                                  const isActive = compressMode === 'individual' && activeIndividualIndex === idx;
+                                  return (
+                                    <div 
+                                      key={idx} 
+                                      className="file-preview-row"
+                                      onClick={() => {
+                                        if (compressMode === 'individual') {
+                                          setActiveIndividualIndex(idx);
+                                        }
+                                      }}
+                                      style={{
+                                        cursor: compressMode === 'individual' ? 'pointer' : 'default',
+                                        border: isActive ? '1px solid var(--primary)' : '1px solid var(--border-color)',
+                                        boxShadow: isActive ? '0 0 10px rgba(58, 134, 255, 0.15)' : 'none',
+                                        backgroundColor: isActive ? 'rgba(58, 134, 255, 0.04)' : 'rgba(255, 255, 255, 0.01)',
+                                        transition: 'all 0.2s ease',
+                                        position: 'relative'
+                                      }}
+                                    >
+                                      <div className="file-info-col" style={{ flex: 1 }}>
+                                        <div className={currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? 'file-icon-image' : 'file-icon-pdf'}>
+                                          {currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? <ImageIcon size={18} /> : <FileText size={18} />}
+                                        </div>
+                                        <div className="file-name-meta">
+                                          <span className="name" style={{ color: isActive ? 'var(--primary)' : 'var(--text-primary)', fontWeight: isActive ? 600 : 400 }}>{file.name}</span>
+                                          <span className="meta">
+                                            {(file.size / 1024).toFixed(1)} KB
+                                            {compressMode === 'individual' && currentView === 'tool-compress' && (
+                                              <span style={{ marginLeft: '8px', color: 'var(--text-muted)' }}>
+                                                (Ratio: <span style={{ color: 'var(--primary)', fontWeight: 700 }}>{individualRatios[idx] ?? 40}%</span>)
+                                              </span>
+                                            )}
+                                          </span>
+                                        </div>
+                                      </div>
+
+                                      {/* Selection configurations indicator badge */}
+                                      {isActive && (
+                                        <div style={{
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          gap: '4px',
+                                          color: 'var(--primary)',
+                                          fontSize: '0.7rem',
+                                          fontWeight: 700,
+                                          marginRight: '12px'
+                                        }}>
+                                          <Check size={12} />
+                                          <span>Configuring</span>
+                                        </div>
+                                      )}
+
+                                      <button 
+                                        className="btn btn-outline" 
+                                        style={{ padding: '6px', zIndex: 5 }} 
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          removeFile(idx);
+                                        }}
+                                      >
+                                        <Trash2 size={16} style={{ color: 'var(--color-compress)' }} />
+                                      </button>
+                                    </div>
+                                  );
+                                })}
                               </div>
                             </div>
 
@@ -1220,11 +1334,28 @@ export default function PDFMasterDashboard() {
                                 )}
 
                                 {/* Settings: COMPRESS */}
-                                {currentView === 'tool-compress' && selectedFiles.length > 0 && selectedFiles[0] && (
+                                {currentView === 'tool-compress' && selectedFiles.length > 0 && (
                                   <div className="form-group">
+                                    {compressMode === 'individual' ? (
+                                      <div style={{
+                                        backgroundColor: 'var(--bg-search)',
+                                        borderLeft: '4px solid var(--primary)',
+                                        borderRadius: '0 6px 6px 0',
+                                        padding: '10px 14px',
+                                        marginBottom: '16px'
+                                      }}>
+                                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Configuring Item {activeIndividualIndex + 1} of {selectedFiles.length}</span>
+                                        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                          {selectedFiles[activeIndividualIndex]?.name || `File ${activeIndividualIndex + 1}`}
+                                        </span>
+                                      </div>
+                                    ) : null}
+
                                     <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                       <span>Target Reduction</span>
-                                      <span style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.9rem' }}>{compressRatio}%</span>
+                                      <span style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.9rem' }}>
+                                        {compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio}%
+                                      </span>
                                     </label>
                                     <input 
                                       type="range"
@@ -1232,8 +1363,18 @@ export default function PDFMasterDashboard() {
                                       max="85"
                                       step="5"
                                       style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer', marginBottom: '8px' }}
-                                      value={compressRatio}
-                                      onChange={(e) => setCompressRatio(parseInt(e.target.value))}
+                                      value={compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio}
+                                      onChange={(e) => {
+                                        const val = parseInt(e.target.value);
+                                        if (compressMode === 'individual') {
+                                          setIndividualRatios(prev => ({
+                                            ...prev,
+                                            [activeIndividualIndex]: val
+                                          }));
+                                        } else {
+                                          setCompressRatio(val);
+                                        }
+                                      }}
                                     />
                                     <div style={{
                                       display: 'flex',
@@ -1246,10 +1387,19 @@ export default function PDFMasterDashboard() {
                                     }}>
                                       <span>15% (Low)</span>
                                       <span 
-                                        onClick={() => setCompressRatio(40)}
+                                        onClick={() => {
+                                          if (compressMode === 'individual') {
+                                            setIndividualRatios(prev => ({
+                                              ...prev,
+                                              [activeIndividualIndex]: 40
+                                            }));
+                                          } else {
+                                            setCompressRatio(40);
+                                          }
+                                        }}
                                         style={{
-                                          color: compressRatio === 40 ? '#ffffff' : 'var(--primary)',
-                                          backgroundColor: compressRatio === 40 ? 'var(--primary)' : 'var(--bg-search)',
+                                          color: (compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio) === 40 ? '#ffffff' : 'var(--primary)',
+                                          backgroundColor: (compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio) === 40 ? 'var(--primary)' : 'var(--bg-search)',
                                           border: '1px solid var(--border-color)',
                                           padding: '2px 8px',
                                           borderRadius: '12px',
@@ -1275,24 +1425,43 @@ export default function PDFMasterDashboard() {
                                       flexDirection: 'column',
                                       gap: '6px'
                                     }}>
-                                      {selectedFiles.length > 1 && (
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px', marginBottom: '4px' }}>
-                                          <span style={{ color: 'var(--text-muted)' }}>Batch Count:</span>
-                                          <span style={{ fontWeight: 700, color: 'var(--primary)' }}>{selectedFiles.length} files</span>
-                                        </div>
+                                      {compressMode === 'individual' ? (
+                                        <>
+                                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                                            <span style={{ color: 'var(--text-muted)' }}>Current File Size:</span>
+                                            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                                              {((selectedFiles[activeIndividualIndex]?.size || 0) / 1024).toFixed(1)} KB
+                                            </span>
+                                          </div>
+                                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                                            <span style={{ color: 'var(--text-muted)' }}>Estimated Output:</span>
+                                            <span style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                                              {(((selectedFiles[activeIndividualIndex]?.size || 0) * (1 - ((individualRatios[activeIndividualIndex] ?? 40) / 100))) / 1024).toFixed(1)} KB
+                                            </span>
+                                          </div>
+                                        </>
+                                      ) : (
+                                        <>
+                                          {selectedFiles.length > 1 && (
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px', marginBottom: '4px' }}>
+                                              <span style={{ color: 'var(--text-muted)' }}>Batch Count:</span>
+                                              <span style={{ fontWeight: 700, color: 'var(--primary)' }}>{selectedFiles.length} files</span>
+                                            </div>
+                                          )}
+                                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                                            <span style={{ color: 'var(--text-muted)' }}>{selectedFiles.length > 1 ? 'Total Size:' : 'Current Size:'}</span>
+                                            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                                              {(selectedFiles.reduce((acc, f) => acc + f.size, 0) / 1024).toFixed(1)} KB
+                                            </span>
+                                          </div>
+                                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                                            <span style={{ color: 'var(--text-muted)' }}>{selectedFiles.length > 1 ? 'Total Estimated Output:' : 'Estimated Output:'}</span>
+                                            <span style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                                              {((selectedFiles.reduce((acc, f) => acc + f.size, 0) * (1 - (compressRatio / 100))) / 1024).toFixed(1)} KB
+                                            </span>
+                                          </div>
+                                        </>
                                       )}
-                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                                        <span style={{ color: 'var(--text-muted)' }}>{selectedFiles.length > 1 ? 'Total Size:' : 'Current Size:'}</span>
-                                        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                                          {(selectedFiles.reduce((acc, f) => acc + f.size, 0) / 1024).toFixed(1)} KB
-                                        </span>
-                                      </div>
-                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                                        <span style={{ color: 'var(--text-muted)' }}>{selectedFiles.length > 1 ? 'Total Estimated Output:' : 'Estimated Output:'}</span>
-                                        <span style={{ fontWeight: 700, color: 'var(--primary)' }}>
-                                          {((selectedFiles.reduce((acc, f) => acc + f.size, 0) * (1 - (compressRatio / 100))) / 1024).toFixed(1)} KB
-                                        </span>
-                                      </div>
                                     </div>
                                   </div>
                                 )}

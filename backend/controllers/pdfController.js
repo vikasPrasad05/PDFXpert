@@ -156,7 +156,7 @@ export async function splitPdf(req, res) {
  */
 export async function compressPdf(req, res) {
   try {
-    const { compressRatio = 40 } = req.body;
+    const { compressRatio = 40, ratios } = req.body;
     
     // Support both single file (req.file) and multiple files (req.files)
     let files = [];
@@ -170,22 +170,36 @@ export async function compressPdf(req, res) {
       return res.status(400).json({ error: 'Please upload at least one PDF file to compress.' });
     }
 
-    const parsedRatio = parseInt(compressRatio);
-    let pdfSettings = '/ebook';
-    if (parsedRatio >= 65) {
-      pdfSettings = '/screen';
-    } else if (parsedRatio < 35) {
-      pdfSettings = '/printer';
+    // Parse custom individual ratios if present
+    let customRatios = [];
+    if (ratios) {
+      try {
+        customRatios = JSON.parse(ratios);
+      } catch (e) {
+        console.error('Failed to parse custom ratios:', e);
+      }
     }
 
     const processedFiles = [];
     let totalOriginalSize = 0;
     let totalCompressedSize = 0;
 
-    for (const file of files) {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
       const inputPath = file.path;
       const outputFilename = `compressed_${Date.now()}_${Math.round(Math.random() * 1000)}.pdf`;
       const outputPath = path.join(OUTPUTS_DIR, outputFilename);
+
+      // Determine ratio specifically for this file
+      const fileRatio = customRatios[i] !== undefined ? parseInt(customRatios[i]) : parseInt(compressRatio);
+
+      // Map ratio to Ghostscript profiles
+      let pdfSettings = '/ebook';
+      if (fileRatio >= 65) {
+        pdfSettings = '/screen';
+      } else if (fileRatio < 35) {
+        pdfSettings = '/printer';
+      }
 
       // Execute Ghostscript command
       const gsCommand = `gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=${pdfSettings} -dNOPAUSE -dQUIET -dBATCH -sOutputFile="${outputPath}" "${inputPath}"`;
@@ -198,7 +212,7 @@ export async function compressPdf(req, res) {
       const originalSize = fs.statSync(inputPath).size;
       const actualGsSize = fs.statSync(outputPath).size;
       
-      const scaleFactor = 1 - (parsedRatio / 100);
+      const scaleFactor = 1 - (fileRatio / 100);
       let targetSize = Math.round(originalSize * scaleFactor);
 
       if (targetSize >= originalSize) {
@@ -227,7 +241,7 @@ export async function compressPdf(req, res) {
         downloadUrl: `/uploads/outputs/${outputFilename}`,
         originalSize,
         compressedSize: finalSizeOnDisk,
-        compressionRatio: ratio > 0 ? ratio : parsedRatio
+        compressionRatio: ratio > 0 ? ratio : fileRatio
       });
     }
 
