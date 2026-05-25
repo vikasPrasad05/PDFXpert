@@ -26,6 +26,9 @@ All notable changes to the **PDFXpert** desktop utility are documented in this f
   - Included strict file filters to bundle compiled frontend files (`/frontend/out`) and essential logo configurations while completely ignoring `/frontend/node_modules` and heavy development folders.
 
 ### Changed
+- **Linear Single-Column Workspace Layout**: Repositioned the **Tool Adjustments** option panel to render directly *below* the drag-and-drop zone and selected files list inline, rather than in a separate right sidebar column.
+  - **Centered Console Grid**: Simplified the tools workspace viewport to a perfectly centered, focused single-column layout with an optimized maximum width of `760px` when active.
+  - Eliminates visual clutter by creating a completely linear step-by-step processing hierarchy (1. Drop File → 2. Adjust Options → 3. Execute).
 - **Corporate Styling Redesign**: Standardized the visual theme from space-age gradients and glassmorphism glows to a serious, clean corporate design.
   - **Default Light Theme**: Flipped the default application appearance to a clean, crisp Slate light mode.
   - **Solid Black Dark Theme**: Configured the dark theme to use a premium, solid high-contrast black backdrop and sidebar (`#000000`) for a sleek, OLED-friendly corporate appearance.

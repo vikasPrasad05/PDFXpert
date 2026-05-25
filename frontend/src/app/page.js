@@ -1031,10 +1031,17 @@ export default function PDFMasterDashboard() {
                 <p>{allTools.find(t => `tool-${t.id}` === currentView)?.desc}</p>
               </div>
 
-              <div className="workspace-columns">
+              <div className="workspace-single-column" style={{
+                maxWidth: '760px',
+                margin: '0 auto',
+                width: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '20px'
+              }}>
                 
                 {/* Workspace Left Column: Upload Panels, Previews, & Success Panels */}
-                <div className="workspace-left-pane">
+                <div className="workspace-left-pane" style={{ width: '100%' }}>
                   
                   {isProcessing && (
                     <div className="loading-overlay">
@@ -1090,6 +1097,187 @@ export default function PDFMasterDashboard() {
                               </button>
                             </div>
                           ))}
+
+                          {/* Inline Tool Adjustments */}
+                          {['tool-split', 'tool-compress', 'tool-watermark', 'tool-translate'].includes(currentView) && (
+                            <div className="tool-adjustments-inline" style={{
+                              borderTop: '1px solid var(--border-color)',
+                              paddingTop: '20px',
+                              marginTop: '20px',
+                              marginBottom: '20px',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '16px'
+                            }}>
+                              <h4 style={{ fontFamily: 'Outfit', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
+                                <Sliders size={16} style={{ color: 'var(--primary)' }} />
+                                <span>Tool Adjustments</span>
+                              </h4>
+                              
+                              {/* Settings: SPLIT */}
+                              {currentView === 'tool-split' && (
+                                <>
+                                  <div className="form-group">
+                                    <label className="form-label">Splitting Mode</label>
+                                    <select 
+                                      className="form-select"
+                                      value={splitMode}
+                                      onChange={(e) => setSplitMode(e.target.value)}
+                                    >
+                                      <option value="all">Split every page individually</option>
+                                      <option value="range">Extract custom ranges</option>
+                                    </select>
+                                  </div>
+
+                                  {splitMode === 'range' && (
+                                    <div className="form-group">
+                                      <label className="form-label">Page Ranges</label>
+                                      <input 
+                                        type="text" 
+                                        className="form-input" 
+                                        value={splitRanges}
+                                        onChange={(e) => setSplitRanges(e.target.value)}
+                                      />
+                                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                                        Example formats: "1-3, 5, 8-10"
+                                      </span>
+                                    </div>
+                                  )}
+                                </>
+                              )}
+
+                              {/* Settings: COMPRESS */}
+                              {currentView === 'tool-compress' && selectedFiles.length > 0 && selectedFiles[0] && (
+                                <div className="form-group">
+                                  <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span>Target Reduction</span>
+                                    <span style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.9rem' }}>{compressRatio}%</span>
+                                  </label>
+                                  <input 
+                                    type="range"
+                                    min="15"
+                                    max="85"
+                                    step="5"
+                                    style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer', marginBottom: '12px' }}
+                                    value={compressRatio}
+                                    onChange={(e) => setCompressRatio(parseInt(e.target.value))}
+                                  />
+                                  <div style={{
+                                    backgroundColor: 'var(--bg-search)',
+                                    border: '1px solid var(--border-color)',
+                                    borderRadius: '6px',
+                                    padding: '12px',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '6px'
+                                  }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                                      <span style={{ color: 'var(--text-muted)' }}>Current Size:</span>
+                                      <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{(selectedFiles[0].size / 1024).toFixed(1)} KB</span>
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                                      <span style={{ color: 'var(--text-muted)' }}>Estimated Output:</span>
+                                      <span style={{ fontWeight: 700, color: 'var(--primary)' }}>{((selectedFiles[0].size * (1 - (compressRatio / 100))) / 1024).toFixed(1)} KB</span>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Settings: WATERMARK */}
+                              {currentView === 'tool-watermark' && (
+                                <>
+                                  <div className="form-group">
+                                    <label className="form-label">Watermark Text</label>
+                                    <input 
+                                      type="text" 
+                                      className="form-input"
+                                      value={watermarkText}
+                                      onChange={(e) => setWatermarkText(e.target.value)}
+                                    />
+                                  </div>
+
+                                  <div className="form-group">
+                                    <label className="form-label">HEX Text Color</label>
+                                    <div style={{ display: 'flex', gap: '8px' }}>
+                                      <input 
+                                        type="color" 
+                                        style={{ width: '40px', height: '36px', padding: '0', border: '1px solid var(--border-color)', borderRadius: '6px', cursor: 'pointer', backgroundColor: 'transparent' }}
+                                        value={watermarkColor}
+                                        onChange={(e) => setWatermarkColor(e.target.value)}
+                                      />
+                                      <input 
+                                        type="text" 
+                                        className="form-input"
+                                        style={{ flex: 1 }}
+                                        value={watermarkColor}
+                                        onChange={(e) => setWatermarkColor(e.target.value)}
+                                      />
+                                    </div>
+                                  </div>
+
+                                  <div className="form-group">
+                                    <label className="form-label">Font Size ({watermarkSize}px)</label>
+                                    <input 
+                                      type="range" 
+                                      min="12" 
+                                      max="96" 
+                                      step="1"
+                                      style={{ accentColor: 'var(--primary)', cursor: 'pointer' }}
+                                      value={watermarkSize}
+                                      onChange={(e) => setWatermarkSize(e.target.value)}
+                                    />
+                                  </div>
+
+                                  <div className="form-group">
+                                    <label className="form-label">Text Opacity ({Math.round(watermarkOpacity * 100)}%)</label>
+                                    <input 
+                                      type="range" 
+                                      min="0.1" 
+                                      max="1.0" 
+                                      step="0.05"
+                                      style={{ accentColor: 'var(--primary)', cursor: 'pointer' }}
+                                      value={watermarkOpacity}
+                                      onChange={(e) => setWatermarkOpacity(e.target.value)}
+                                    />
+                                  </div>
+
+                                  <div className="form-group">
+                                    <label className="form-label">Rotation Angle ({watermarkRotation}°)</label>
+                                    <input 
+                                      type="range" 
+                                      min="-90" 
+                                      max="90" 
+                                      step="5"
+                                      style={{ accentColor: 'var(--primary)', cursor: 'pointer' }}
+                                      value={watermarkRotation}
+                                      onChange={(e) => setWatermarkRotation(e.target.value)}
+                                    />
+                                  </div>
+                                </>
+                              )}
+
+                              {/* Settings: TRANSLATE */}
+                              {currentView === 'tool-translate' && (
+                                <div className="form-group">
+                                  <label className="form-label">Target Language</label>
+                                  <select 
+                                    className="form-select"
+                                    value={targetLang}
+                                    onChange={(e) => setTargetLang(e.target.value)}
+                                  >
+                                    <option value="Spanish">Spanish (Español)</option>
+                                    <option value="French">French (Français)</option>
+                                    <option value="German">German (Deutsch)</option>
+                                    <option value="Japanese">Japanese (日本語)</option>
+                                    <option value="Hindi">Hindi (हिन्दी)</option>
+                                    <option value="Chinese">Chinese (中文)</option>
+                                    <option value="Portuguese">Portuguese (Português)</option>
+                                  </select>
+                                </div>
+                              )}
+
+                            </div>
+                          )}
 
                           <div className="action-panel-footer">
                             <button className="btn btn-outline" onClick={resetWorkspace}>Clear Workspace</button>
@@ -1279,195 +1467,6 @@ export default function PDFMasterDashboard() {
                             <span>Download Final File</span>
                           </a>
                         )}
-                      </div>
-                    </div>
-                  )}
-
-                </div>
-
-                {/* Workspace Right Column: Sidebar Settings specific to active tool */}
-                <div className="workspace-right-pane">
-                  <h4 style={{ fontFamily: 'Outfit', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Sliders size={16} />
-                    <span>Tool Adjustments</span>
-                  </h4>
-
-                  {/* Settings: SPLIT */}
-                  {currentView === 'tool-split' && (
-                    <>
-                      <div className="form-group">
-                        <label className="form-label">Splitting Mode</label>
-                        <select 
-                          className="form-select"
-                          value={splitMode}
-                          onChange={(e) => setSplitMode(e.target.value)}
-                        >
-                          <option value="all">Split every page individually</option>
-                          <option value="range">Extract custom ranges</option>
-                        </select>
-                      </div>
-
-                      {splitMode === 'range' && (
-                        <div className="form-group">
-                          <label className="form-label">Page Ranges</label>
-                          <input 
-                            type="text" 
-                            className="form-input" 
-                            value={splitRanges}
-                            onChange={(e) => setSplitRanges(e.target.value)}
-                          />
-                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                            Example formats: "1-3, 5, 8-10"
-                          </span>
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {/* Settings: COMPRESS */}
-                  {currentView === 'tool-compress' && selectedFiles.length > 0 && selectedFiles[0] && (
-                    <div className="form-group">
-                      <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span>Target Reduction</span>
-                        <span style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.9rem' }}>{compressRatio}%</span>
-                      </label>
-                      <input 
-                        type="range"
-                        min="15"
-                        max="85"
-                        step="5"
-                        style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer', marginBottom: '12px' }}
-                        value={compressRatio}
-                        onChange={(e) => setCompressRatio(parseInt(e.target.value))}
-                      />
-                      <div style={{
-                        backgroundColor: 'var(--bg-search)',
-                        border: '1px solid var(--border-color)',
-                        borderRadius: '6px',
-                        padding: '12px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '6px'
-                      }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                          <span style={{ color: 'var(--text-muted)' }}>Current Size:</span>
-                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{(selectedFiles[0].size / 1024).toFixed(1)} KB</span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                          <span style={{ color: 'var(--text-muted)' }}>Estimated Output:</span>
-                          <span style={{ fontWeight: 700, color: 'var(--primary)' }}>{((selectedFiles[0].size * (1 - (compressRatio / 100))) / 1024).toFixed(1)} KB</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Settings: WATERMARK */}
-                  {currentView === 'tool-watermark' && (
-                    <>
-                      <div className="form-group">
-                        <label className="form-label">Watermark Text</label>
-                        <input 
-                          type="text" 
-                          className="form-input"
-                          value={watermarkText}
-                          onChange={(e) => setWatermarkText(e.target.value)}
-                        />
-                      </div>
-
-                      <div className="form-group">
-                        <label className="form-label">HEX Text Color</label>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <input 
-                            type="color" 
-                            className="form-input" 
-                            style={{ width: '48px', padding: '2px', height: '38px', cursor: 'pointer' }}
-                            value={watermarkColor}
-                            onChange={(e) => setWatermarkColor(e.target.value)}
-                          />
-                          <input 
-                            type="text" 
-                            className="form-input"
-                            style={{ flexGrow: 1 }}
-                            value={watermarkColor}
-                            onChange={(e) => setWatermarkColor(e.target.value)}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="form-group">
-                        <label className="form-label">Font Dimension ({watermarkSize} px)</label>
-                        <input 
-                          type="range" 
-                          min="12" 
-                          max="96" 
-                          step="1"
-                          style={{ accentColor: 'var(--primary)', cursor: 'pointer' }}
-                          value={watermarkSize}
-                          onChange={(e) => setWatermarkSize(e.target.value)}
-                        />
-                      </div>
-
-                      <div className="form-group">
-                        <label className="form-label">Text Opacity ({Math.round(watermarkOpacity * 100)}%)</label>
-                        <input 
-                          type="range" 
-                          min="0.1" 
-                          max="1.0" 
-                          step="0.05"
-                          style={{ accentColor: 'var(--primary)', cursor: 'pointer' }}
-                          value={watermarkOpacity}
-                          onChange={(e) => setWatermarkOpacity(e.target.value)}
-                        />
-                      </div>
-
-                      <div className="form-group">
-                        <label className="form-label">Rotation Angle ({watermarkRotation}°)</label>
-                        <input 
-                          type="range" 
-                          min="-180" 
-                          max="180" 
-                          step="5"
-                          style={{ accentColor: 'var(--primary)', cursor: 'pointer' }}
-                          value={watermarkRotation}
-                          onChange={(e) => setWatermarkRotation(e.target.value)}
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  {/* Settings: TRANSLATE */}
-                  {currentView === 'tool-translate' && (
-                    <div className="form-group">
-                      <label className="form-label">Target Language</label>
-                      <select 
-                        className="form-select"
-                        value={targetLang}
-                        onChange={(e) => setTargetLang(e.target.value)}
-                      >
-                        <option value="Spanish">Spanish (Español)</option>
-                        <option value="French">French (Français)</option>
-                        <option value="German">German (Deutsch)</option>
-                        <option value="Japanese">Japanese (日本語)</option>
-                        <option value="Hindi">Hindi (हिन्दी)</option>
-                        <option value="Chinese">Chinese (中文)</option>
-                        <option value="Portuguese">Portuguese (Português)</option>
-                      </select>
-                    </div>
-                  )}
-
-                  {/* Fallback general helper descriptions */}
-                  {currentView !== 'tool-split' && currentView !== 'tool-watermark' && currentView !== 'tool-translate' && currentView !== 'tool-compress' && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                        This advanced PDF tool handles formatting safely using standard server processes. Upload files to proceed.
-                      </p>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        <HelpCircle size={14} />
-                        <span>Max upload limit: 100MB</span>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        <ShieldAlert size={14} />
-                        <span>Encrypted processing</span>
                       </div>
                     </div>
                   )}
