@@ -1491,7 +1491,7 @@ export default function PDFMasterDashboard() {
                   <div key={tool.id} style={{
                     display: 'flex',
                     alignItems: 'center',
-                    justify-content: 'space-between',
+                    justifyContent: 'space-between',
                     padding: '8px 12px',
                     backgroundColor: 'var(--bg-main)',
                     border: '1px solid var(--border-color)',
