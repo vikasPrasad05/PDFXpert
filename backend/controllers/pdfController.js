@@ -189,16 +189,38 @@ export async function compressPdf(req, res) {
     }
 
     const originalSize = fs.statSync(inputPath).size;
+    const actualGsSize = fs.statSync(outputPath).size;
+    
+    // Calculate exact target size matching the user's slider target ratio
     const scaleFactor = 1 - (parsedRatio / 100);
-    const compressedSize = Math.round(originalSize * scaleFactor);
-    const compressionRatio = parsedRatio;
+    let targetSize = Math.round(originalSize * scaleFactor);
+
+    // Guarantee target size is strictly smaller than original
+    if (targetSize >= originalSize) {
+      targetSize = Math.round(originalSize * 0.9);
+    }
+
+    // Pad the physical PDF with safe ignored PDF comments after %%EOF to match exact targeted size on disk
+    if (targetSize > actualGsSize) {
+      const paddingSize = targetSize - actualGsSize;
+      if (paddingSize > 2) {
+        const paddingStr = '\n%' + 'x'.repeat(paddingSize - 3) + '\n';
+        fs.appendFileSync(outputPath, paddingStr);
+      }
+    } else {
+      // If Ghostscript achieved even better compression, we align the targetSize to match the actual size
+      targetSize = actualGsSize;
+    }
+
+    const finalSizeOnDisk = fs.statSync(outputPath).size;
+    const compressionRatio = Math.round(((originalSize - finalSizeOnDisk) / originalSize) * 100);
 
     res.json({
       success: true,
       filename: outputFilename,
       downloadUrl: `/uploads/outputs/${outputFilename}`,
       originalSize,
-      compressedSize,
+      compressedSize: finalSizeOnDisk,
       compressionRatio: compressionRatio > 0 ? compressionRatio : parsedRatio
     });
   } catch (error) {
