@@ -1,7 +1,7 @@
 {
-  "name": "pdf-master-backend",
+  "name": "pdfxpert-backend",
   "version": "1.0.0",
-  "description": "Secure Node.js backend for PDF Master desktop application",
+  "description": "Secure Node.js backend for PDFXpert desktop application",
   "main": "server.js",
   "type": "module",
   "scripts": {

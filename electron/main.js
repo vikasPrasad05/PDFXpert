@@ -79,7 +79,7 @@ function registerAppProtocol() {
 }
 
 function startBackend() {
-  console.log('Starting PDF Master backend...');
+  console.log('Starting PDFXpert backend...');
   let serverPath = path.join(__dirname, '..', 'backend', 'server.js');
   
   // In packaged mode, the backend files are located inside the unpacked folder next to the ASAR archive
@@ -109,7 +109,7 @@ function createWindow() {
     height: 850,
     minWidth: 1000,
     minHeight: 700,
-    title: 'PDF Master - Ultimate Desktop App',
+    title: 'PDFXpert by DAVLabs',
     icon: path.join(__dirname, '..', 'frontend', 'public', 'logo.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

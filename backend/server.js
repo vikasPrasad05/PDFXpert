@@ -151,5 +151,5 @@ app.get('/health', (req, res) => res.json({ status: 'ok', time: new Date() }));
 
 // Start server
 app.listen(PORT, () => {
-  console.log(`PDF Master Secure Backend server running on http://localhost:${PORT}`);
+  console.log(`PDFXpert Secure Backend server running on http://localhost:${PORT}`);
 });

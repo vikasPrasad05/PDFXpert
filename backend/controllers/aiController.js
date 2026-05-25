@@ -341,7 +341,7 @@ function simulateDemoChat(pdfText, message, history) {
   }
 
   // Generative general response
-  return `### Hello! (PDF Master AI - Demo Mode)
+  return `### Hello! (PDFXpert AI - Demo Mode)
   
   I have scanned your PDF, which has approximately **${Math.ceil(pdfText.length / 5.5)}** words. 
   

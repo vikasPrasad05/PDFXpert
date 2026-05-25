@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the **PDF Master** desktop utility are documented in this file.
+All notable changes to the **PDFXpert** desktop utility are documented in this file.
 
 ---
 
@@ -23,6 +23,8 @@ All notable changes to the **PDF Master** desktop utility are documented in this
   - **Subdued Accents**: Removed glowing neon borders, glowing shadow filters, and gradient logo backdrops.
   - **Unified Cards & Buttons**: Consolidated card hover animations to a simple, tight Royal Blue border outline with minimal lift, and updated buttons to standard flat borders with `6px` radius.
   - **Responsive Theme Search Bar**: Upgraded the top navigation bar and search input box to be fully theme-responsive, replacing hardcoded dark-gray layers with clean slate backgrounds (`#F1F5F9` in Light Mode) and a thin, razor-sharp Royal Blue focus outline.
+  - **Branding Transition to PDFXpert by DAVLabs**: Re-registered application instances, package configurations, context structures, logging paths, window frame properties, and simulated templates to represent PDFXpert.
+  - **High-End UI Minimalism Refinements**: Streamlined workspace footprint: shranked search bar container thickness, reduced dashboard card padding bounds, stripped color-accent top tags, and unified icon shapes into pure border outline segments that transition to Royal Blue on hover.
 - **Backend Launch Paths**: Patched Electron's `startBackend` lifecycle inside `electron/main.js` to automatically resolve `app.asar.unpacked/backend/server.js` when running in production mode, guaranteeing that the local node child process never throws path resolution failures.
 - **App Icon Inclusions**: Bundled the window branding asset (`frontend/public/logo.png`) inside production rules, resolving path resolution issues when assigning window icons.
 

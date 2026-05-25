@@ -530,9 +530,9 @@ export default function PDFMasterDashboard() {
 
       {/* Sleek Sidebar */}
       <aside className="sidebar">
-        <div className="logo-container" onClick={() => navigateTo('dashboard')} style={{ cursor: 'pointer' }}>
-          <div className="logo-icon">P</div>
-          <span className="logo-text">PDF Master</span>
+        <div className="logo-container" onClick={() => navigateTo('dashboard')} style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', paddingLeft: '12px', marginBottom: '24px' }}>
+          <span style={{ fontFamily: 'Outfit', fontSize: '1.25rem', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>PDFXpert</span>
+          <span style={{ fontSize: '0.625rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--primary)', letterSpacing: '0.08em', marginTop: '-2px' }}>by DAVLabs</span>
         </div>
 
         <nav className="nav-section">
@@ -606,8 +606,8 @@ export default function PDFMasterDashboard() {
           {currentView === 'dashboard' && (
             <>
               <div className="welcome-header">
-                <h1>Welcome to PDF Master</h1>
-                <p>Select a modern, secure, and accelerated tool to work with your files.</p>
+                <h1 style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '-0.02em' }}>PDFXpert</h1>
+                <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Select a utility to process your files securely offline.</p>
               </div>
 
               <div className="tools-grid">

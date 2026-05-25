@@ -1,7 +1,7 @@
 {
-  "name": "pdf-master-frontend",
+  "name": "pdfxpert-frontend",
   "version": "1.0.0",
-  "description": "Next.js frontend for PDF Master desktop application",
+  "description": "Next.js frontend for PDFXpert desktop application",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",
