@@ -7,7 +7,7 @@ import {
   FileText, Scissors, Combine, ShieldAlert, Sparkles, Languages, 
   Eye, History, Settings, Search, Trash2, Download, Copy, Check, 
   Upload, ArrowLeft, RefreshCw, Layers, Image as ImageIcon, Sparkle,
-  Sliders, Contrast, AlertCircle, FileDigit, HelpCircle, Key, Moon, Sun, X
+  Sliders, Contrast, AlertCircle, FileDigit, HelpCircle, Key, Moon, Sun, X, Play
 } from 'lucide-react';
 
 export default function PDFMasterDashboard() {
