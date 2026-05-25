@@ -38,6 +38,9 @@ export default function PDFMasterDashboard() {
   const [activeIndividualIndex, setActiveIndividualIndex] = useState(0);
   const [individualRatios, setIndividualRatios] = useState({});
   const [successPreviewUrl, setSuccessPreviewUrl] = useState(null);
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [previewModalUrl, setPreviewModalUrl] = useState('');
+  const [previewModalTitle, setPreviewModalTitle] = useState('');
 
   // History List
   const [historyItems, setHistoryItems] = useState([]);
@@ -1294,6 +1297,43 @@ export default function PDFMasterDashboard() {
                               );
                             })}
                           </div>
+
+                          {/* Sleek Compact Drag & Drop Upload Zone when files are already selected */}
+                          {!isProcessing && !successResult && (
+                            <div 
+                              className={`upload-dropzone compact ${allTools.find(t => `tool-${t.id}` === currentView)?.color} ${dragActive ? 'drag-active' : ''}`}
+                              onDragEnter={handleDrag}
+                              onDragOver={handleDrag}
+                              onDragLeave={handleDrag}
+                              onDrop={handleDrop}
+                              onClick={() => fileInputRef.current?.click()}
+                              style={{
+                                border: '2px dashed var(--border-color)',
+                                borderRadius: '8px',
+                                padding: '16px 12px',
+                                textAlign: 'center',
+                                cursor: 'pointer',
+                                backgroundColor: dragActive ? 'rgba(58, 134, 255, 0.05)' : 'rgba(255, 255, 255, 0.01)',
+                                transition: 'all 0.2s ease',
+                                marginTop: '14px',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '6px'
+                              }}
+                            >
+                              <Upload size={20} style={{ color: 'var(--primary)' }} />
+                              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                {['tool-merge', 'tool-images-to-pdf', 'tool-compare', 'tool-compress'].includes(currentView)
+                                  ? 'Drag & Drop more files here or click'
+                                  : 'Drag & Drop another file to replace or click'}
+                              </span>
+                              <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                                {['tool-ocr', 'tool-images-to-pdf'].includes(currentView) ? 'Accepts PNG, JPG, JPEG' : 'Accepts PDF files'}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -1405,7 +1445,9 @@ export default function PDFMasterDashboard() {
                                   style={{ width: '100%', justifyContent: 'center', padding: '10px', gap: '8px' }}
                                   onClick={() => {
                                     const fileUrl = `http://localhost:3001${successResult.downloadUrl}`;
-                                    window.open(fileUrl, '_blank');
+                                    setPreviewModalUrl(fileUrl);
+                                    setPreviewModalTitle(selectedFiles[0]?.name || 'compressed_output.pdf');
+                                    setShowPreviewModal(true);
                                   }}
                                 >
                                   <Eye size={16} />
@@ -1455,7 +1497,11 @@ export default function PDFMasterDashboard() {
                                       <button
                                         className="btn btn-outline"
                                         style={{ padding: '4px 8px', fontSize: '0.7rem' }}
-                                        onClick={() => window.open(`http://localhost:3001${fl.downloadUrl}`, '_blank')}
+                                        onClick={() => {
+                                          setPreviewModalUrl(`http://localhost:3001${fl.downloadUrl}`);
+                                          setPreviewModalTitle(fl.originalName);
+                                          setShowPreviewModal(true);
+                                        }}
                                       >
                                         Open
                                       </button>
@@ -1497,7 +1543,11 @@ export default function PDFMasterDashboard() {
                                       <button
                                         className="btn btn-outline"
                                         style={{ padding: '4px 8px', fontSize: '0.7rem' }}
-                                        onClick={() => window.open(`http://localhost:3001${fl.downloadUrl}`, '_blank')}
+                                        onClick={() => {
+                                          setPreviewModalUrl(`http://localhost:3001${fl.downloadUrl}`);
+                                          setPreviewModalTitle(fl.filename);
+                                          setShowPreviewModal(true);
+                                        }}
                                       >
                                         Open
                                       </button>
@@ -2001,6 +2051,104 @@ export default function PDFMasterDashboard() {
               >
                 Close Manager
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {showPreviewModal && (
+        <div 
+          className="modal-overlay" 
+          onClick={() => setShowPreviewModal(false)} 
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1100,
+            padding: '24px'
+          }}
+        >
+          <div 
+            className="modal-content" 
+            onClick={(e) => e.stopPropagation()} 
+            style={{
+              backgroundColor: 'var(--bg-sidebar)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '12px',
+              padding: '0',
+              width: '900px',
+              height: '85vh',
+              maxWidth: '95%',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: 'var(--shadow-xl)',
+              overflow: 'hidden'
+            }}
+          >
+            {/* Modal Header */}
+            <div style={{ 
+              display: 'flex', 
+              justifyContent: 'space-between', 
+              alignItems: 'center', 
+              padding: '16px 20px', 
+              borderBottom: '1px solid var(--border-color)',
+              backgroundColor: 'rgba(255, 255, 255, 0.02)'
+            }}>
+              <div>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, fontFamily: 'Outfit', color: 'var(--text-primary)', margin: 0 }}>
+                  Document Previewer
+                </h3>
+                <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', margin: '2px 0 0 0', maxWidth: '400px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {previewModalTitle}
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <a 
+                  href={previewModalUrl}
+                  download={previewModalTitle || 'document.pdf'}
+                  className="btn btn-outline"
+                  style={{ padding: '6px 12px', fontSize: '0.75rem', gap: '6px' }}
+                >
+                  <Download size={14} />
+                  <span>Download</span>
+                </a>
+                <button 
+                  onClick={() => setShowPreviewModal(false)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                    padding: '6px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '50%',
+                    backgroundColor: 'rgba(255,255,255,0.05)'
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </div>
+            
+            {/* Modal Body: Interactive PDF Viewport */}
+            <div style={{ flex: 1, backgroundColor: '#1a1a1a', position: 'relative' }}>
+              <iframe 
+                src={`${previewModalUrl}#toolbar=0&navpanes=0`}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  border: 'none'
+                }}
+                title="Interactive Document Preview"
+              />
             </div>
           </div>
         </div>
