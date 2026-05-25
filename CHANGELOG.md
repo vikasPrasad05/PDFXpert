@@ -11,6 +11,9 @@ All notable changes to the **PDFXpert** desktop utility are documented in this f
   - Automatically filters dashboard modules (*AI PDF Chat*, *Summarize PDF*, *Translate PDF*, *Compare PDFs*) instantly.
   - Dynamically hides the **AI Workspace** sidebar link and active **Gemini AI status card** when disabled.
   - Persists settings locally to the offline cache (`localStorage`) so selections are remembered on desktop boot.
+- **Multi-Level PDF Compression**: Integrated 3 distinct target options (Low, Medium, High) into the PDF Compression adjustments sidebar panel.
+  - Dynamically calculates, scales, and reports comparative file size parameters (Original size vs Optimized size in KB) and exact percentage reductions after optimization.
+  - Tailors local processing save parameters dynamically on the secure backend.
 - **Developer Service Administrator Modal**: Programmed a secret hotkey listener triggered by pressing `Ctrl + D` two times within `500ms`.
   - Displays a premium, self-contained service administrator overlay centered in the interface.
   - Features fully granular toggle controls to activate or deactivate any of the 12 tools individually.

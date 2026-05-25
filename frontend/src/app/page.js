@@ -22,6 +22,7 @@ export default function PDFMasterDashboard() {
   const [enableAi, setEnableAi] = useState(true);
   const [showServiceModal, setShowServiceModal] = useState(false);
   const [disabledTools, setDisabledTools] = useState({});
+  const [compressionLevel, setCompressionLevel] = useState('medium');
 
   // Global State for UI notifications
   const [toast, setToast] = useState(null);
@@ -290,6 +291,7 @@ export default function PDFMasterDashboard() {
       formData.append('customRanges', splitRanges);
       setProcessingStatus('Splitting PDF segments...');
     } else if (currentView === 'tool-compress') {
+      formData.append('compressionLevel', compressionLevel);
       setProcessingStatus('Compressing objects streams...');
     } else if (currentView === 'tool-watermark') {
       formData.append('watermarkText', watermarkText);
@@ -1322,6 +1324,22 @@ export default function PDFMasterDashboard() {
                     </>
                   )}
 
+                  {/* Settings: COMPRESS */}
+                  {currentView === 'tool-compress' && (
+                    <div className="form-group">
+                      <label className="form-label">Compression Target</label>
+                      <select 
+                        className="form-select"
+                        value={compressionLevel}
+                        onChange={(e) => setCompressionLevel(e.target.value)}
+                      >
+                        <option value="medium">Recommended (Optimal balance of quality & size)</option>
+                        <option value="high">High Compression (Smallest size, lower quality)</option>
+                        <option value="low">Low Compression (Highest quality, larger size)</option>
+                      </select>
+                    </div>
+                  )}
+
                   {/* Settings: WATERMARK */}
                   {currentView === 'tool-watermark' && (
                     <>
@@ -1417,7 +1435,7 @@ export default function PDFMasterDashboard() {
                   )}
 
                   {/* Fallback general helper descriptions */}
-                  {currentView !== 'tool-split' && currentView !== 'tool-watermark' && currentView !== 'tool-translate' && (
+                  {currentView !== 'tool-split' && currentView !== 'tool-watermark' && currentView !== 'tool-translate' && currentView !== 'tool-compress' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                       <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                         This advanced PDF tool handles formatting safely using standard server processes. Upload files to proceed.
