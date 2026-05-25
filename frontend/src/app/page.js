@@ -1033,7 +1033,7 @@ export default function PDFMasterDashboard() {
 
               <div className="workspace-single-column" style={{
                 maxWidth: '760px',
-                margin: '0 auto',
+                margin: '0',
                 width: '100%',
                 display: 'flex',
                 flexDirection: 'column',
