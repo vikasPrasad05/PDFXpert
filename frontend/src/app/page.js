@@ -269,7 +269,7 @@ export default function PDFMasterDashboard() {
     const formData = new FormData();
     const endpoint = getEndpointForView(currentView);
 
-    if (currentView === 'tool-merge' || currentView === 'tool-images-to-pdf') {
+    if (currentView === 'tool-merge' || currentView === 'tool-images-to-pdf' || currentView === 'tool-compress') {
       selectedFiles.forEach((file) => {
         formData.append('files', file);
       });
@@ -1066,7 +1066,7 @@ export default function PDFMasterDashboard() {
                           type="file" 
                           ref={fileInputRef} 
                           style={{ display: 'none' }} 
-                          multiple={currentView === 'tool-merge' || currentView === 'tool-images-to-pdf' || currentView === 'tool-compare'}
+                          multiple={currentView === 'tool-merge' || currentView === 'tool-images-to-pdf' || currentView === 'tool-compare' || currentView === 'tool-compress'}
                           accept={currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? 'image/png, image/jpeg, image/jpg' : '.pdf'}
                           onChange={handleFileInputChange}
                         />
@@ -1202,13 +1202,23 @@ export default function PDFMasterDashboard() {
                                     flexDirection: 'column',
                                     gap: '6px'
                                   }}>
+                                    {selectedFiles.length > 1 && (
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px', marginBottom: '4px' }}>
+                                        <span style={{ color: 'var(--text-muted)' }}>Batch Count:</span>
+                                        <span style={{ fontWeight: 700, color: 'var(--primary)' }}>{selectedFiles.length} files</span>
+                                      </div>
+                                    )}
                                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                                      <span style={{ color: 'var(--text-muted)' }}>Current Size:</span>
-                                      <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{(selectedFiles[0].size / 1024).toFixed(1)} KB</span>
+                                      <span style={{ color: 'var(--text-muted)' }}>{selectedFiles.length > 1 ? 'Total Size:' : 'Current Size:'}</span>
+                                      <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                                        {(selectedFiles.reduce((acc, f) => acc + f.size, 0) / 1024).toFixed(1)} KB
+                                      </span>
                                     </div>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                                      <span style={{ color: 'var(--text-muted)' }}>Estimated Output:</span>
-                                      <span style={{ fontWeight: 700, color: 'var(--primary)' }}>{((selectedFiles[0].size * (1 - (compressRatio / 100))) / 1024).toFixed(1)} KB</span>
+                                      <span style={{ color: 'var(--text-muted)' }}>{selectedFiles.length > 1 ? 'Total Estimated Output:' : 'Estimated Output:'}</span>
+                                      <span style={{ fontWeight: 700, color: 'var(--primary)' }}>
+                                        {((selectedFiles.reduce((acc, f) => acc + f.size, 0) * (1 - (compressRatio / 100))) / 1024).toFixed(1)} KB
+                                      </span>
                                     </div>
                                   </div>
                                 </div>
@@ -1377,6 +1387,45 @@ export default function PDFMasterDashboard() {
                             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>REDUCED</span>
                             <span style={{ fontWeight: 600, color: 'var(--color-ai)' }}>{successResult.compressionRatio}%</span>
                           </div>
+                        </div>
+                      )}
+
+                      {/* Batch files list */}
+                      {currentView === 'tool-compress' && successResult.isBatch && successResult.files && (
+                        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '10px', margin: '16px 0', maxHeight: '200px', overflowY: 'auto' }}>
+                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase', textAlign: 'left', display: 'block', marginBottom: '4px' }}>
+                            Compressed Files in Batch
+                          </span>
+                          {successResult.files.map((fl, index) => (
+                            <div key={index} style={{ 
+                              display: 'flex', 
+                              justifyContent: 'space-between', 
+                              alignItems: 'center', 
+                              backgroundColor: 'rgba(255,255,255,0.02)', 
+                              padding: '10px 14px', 
+                              borderRadius: '8px', 
+                              border: '1px solid var(--border-color)',
+                              fontSize: '0.8rem'
+                            }}>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left' }}>
+                                <span style={{ fontWeight: 600, maxWidth: '280px', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                                  {fl.originalName}
+                                </span>
+                                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                                  {(fl.originalSize / 1024).toFixed(1)} KB → <span style={{ color: 'var(--primary)', fontWeight: 600 }}>{(fl.compressedSize / 1024).toFixed(1)} KB</span> ({fl.compressionRatio}% smaller)
+                                </span>
+                              </div>
+                              <a 
+                                href={`http://localhost:3001${fl.downloadUrl}`} 
+                                download={fl.originalName}
+                                className="btn btn-outline" 
+                                style={{ padding: '6px 12px', fontSize: '0.75rem' }}
+                              >
+                                <Download size={12} />
+                                <span>Download</span>
+                              </a>
+                            </div>
+                          ))}
                         </div>
                       )}
 

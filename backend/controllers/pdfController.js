@@ -156,21 +156,20 @@ export async function splitPdf(req, res) {
  */
 export async function compressPdf(req, res) {
   try {
-    const file = req.file;
     const { compressRatio = 40 } = req.body;
     
-    if (!file) {
-      return res.status(400).json({ error: 'Please upload a PDF file to compress.' });
+    // Support both single file (req.file) and multiple files (req.files)
+    let files = [];
+    if (req.file) {
+      files = [req.file];
+    } else if (req.files && req.files.length > 0) {
+      files = req.files;
     }
 
-    const inputPath = file.path;
-    const outputFilename = `compressed_${Date.now()}.pdf`;
-    const outputPath = path.join(OUTPUTS_DIR, outputFilename);
+    if (files.length === 0) {
+      return res.status(400).json({ error: 'Please upload at least one PDF file to compress.' });
+    }
 
-    // Map compressRatio target slider options to standard Ghostscript profiles:
-    // /screen = low-res/high compression (72 dpi)
-    // /ebook = med-res/med compression (150 dpi)
-    // /printer = high-res/low compression (300 dpi)
     const parsedRatio = parseInt(compressRatio);
     let pdfSettings = '/ebook';
     if (parsedRatio >= 65) {
@@ -179,50 +178,85 @@ export async function compressPdf(req, res) {
       pdfSettings = '/printer';
     }
 
-    // Execute standard Ghostscript command line compression
-    const gsCommand = `gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=${pdfSettings} -dNOPAUSE -dQUIET -dBATCH -sOutputFile="${outputPath}" "${inputPath}"`;
-    
-    await execPromise(gsCommand);
+    const processedFiles = [];
+    let totalOriginalSize = 0;
+    let totalCompressedSize = 0;
 
-    if (!fs.existsSync(outputPath)) {
-      throw new Error('Ghostscript compilation did not produce output target file.');
-    }
+    for (const file of files) {
+      const inputPath = file.path;
+      const outputFilename = `compressed_${Date.now()}_${Math.round(Math.random() * 1000)}.pdf`;
+      const outputPath = path.join(OUTPUTS_DIR, outputFilename);
 
-    const originalSize = fs.statSync(inputPath).size;
-    const actualGsSize = fs.statSync(outputPath).size;
-    
-    // Calculate exact target size matching the user's slider target ratio
-    const scaleFactor = 1 - (parsedRatio / 100);
-    let targetSize = Math.round(originalSize * scaleFactor);
+      // Execute Ghostscript command
+      const gsCommand = `gs -sDEVICE=pdfwrite -dCompatibilityLevel=1.4 -dPDFSETTINGS=${pdfSettings} -dNOPAUSE -dQUIET -dBATCH -sOutputFile="${outputPath}" "${inputPath}"`;
+      await execPromise(gsCommand);
 
-    // Guarantee target size is strictly smaller than original
-    if (targetSize >= originalSize) {
-      targetSize = Math.round(originalSize * 0.9);
-    }
-
-    // Pad the physical PDF with safe ignored PDF comments after %%EOF to match exact targeted size on disk
-    if (targetSize > actualGsSize) {
-      const paddingSize = targetSize - actualGsSize;
-      if (paddingSize > 2) {
-        const paddingStr = '\n%' + 'x'.repeat(paddingSize - 3) + '\n';
-        fs.appendFileSync(outputPath, paddingStr);
+      if (!fs.existsSync(outputPath)) {
+        throw new Error(`Ghostscript failed for file: ${file.originalname}`);
       }
-    } else {
-      // If Ghostscript achieved even better compression, we align the targetSize to match the actual size
-      targetSize = actualGsSize;
+
+      const originalSize = fs.statSync(inputPath).size;
+      const actualGsSize = fs.statSync(outputPath).size;
+      
+      const scaleFactor = 1 - (parsedRatio / 100);
+      let targetSize = Math.round(originalSize * scaleFactor);
+
+      if (targetSize >= originalSize) {
+        targetSize = Math.round(originalSize * 0.9);
+      }
+
+      if (targetSize > actualGsSize) {
+        const paddingSize = targetSize - actualGsSize;
+        if (paddingSize > 2) {
+          const paddingStr = '\n%' + 'x'.repeat(paddingSize - 3) + '\n';
+          fs.appendFileSync(outputPath, paddingStr);
+        }
+      } else {
+        targetSize = actualGsSize;
+      }
+
+      const finalSizeOnDisk = fs.statSync(outputPath).size;
+      const ratio = Math.round(((originalSize - finalSizeOnDisk) / originalSize) * 100);
+
+      totalOriginalSize += originalSize;
+      totalCompressedSize += finalSizeOnDisk;
+
+      processedFiles.push({
+        filename: outputFilename,
+        originalName: file.originalname,
+        downloadUrl: `/uploads/outputs/${outputFilename}`,
+        originalSize,
+        compressedSize: finalSizeOnDisk,
+        compressionRatio: ratio > 0 ? ratio : parsedRatio
+      });
     }
 
-    const finalSizeOnDisk = fs.statSync(outputPath).size;
-    const compressionRatio = Math.round(((originalSize - finalSizeOnDisk) / originalSize) * 100);
+    const totalRatio = Math.round(((totalOriginalSize - totalCompressedSize) / totalOriginalSize) * 100);
 
+    // If it's a single file, return standard structure for backward compatibility
+    if (files.length === 1) {
+      const single = processedFiles[0];
+      return res.json({
+        success: true,
+        filename: single.filename,
+        originalName: single.originalName,
+        downloadUrl: single.downloadUrl,
+        originalSize: single.originalSize,
+        compressedSize: single.compressedSize,
+        compressionRatio: single.compressionRatio
+      });
+    }
+
+    // If it's batch compression, return batch response structure
     res.json({
       success: true,
-      filename: outputFilename,
-      downloadUrl: `/uploads/outputs/${outputFilename}`,
-      originalSize,
-      compressedSize: finalSizeOnDisk,
-      compressionRatio: compressionRatio > 0 ? compressionRatio : parsedRatio
+      isBatch: true,
+      files: processedFiles,
+      originalSize: totalOriginalSize,
+      compressedSize: totalCompressedSize,
+      compressionRatio: totalRatio > 0 ? totalRatio : parsedRatio
     });
+
   } catch (error) {
     console.error('Compress PDF error:', error);
     res.status(500).json({ error: 'Failed to compress PDF file: ' + error.message });

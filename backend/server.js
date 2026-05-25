@@ -129,7 +129,7 @@ const logHistoryMiddleware = (toolName) => {
 // Core PDF tool routes
 app.post('/api/pdf/merge', upload.array('files', 30), logHistoryMiddleware('merge'), mergePdfs);
 app.post('/api/pdf/split', upload.single('file'), logHistoryMiddleware('split'), splitPdf);
-app.post('/api/pdf/compress', upload.single('file'), logHistoryMiddleware('compress'), compressPdf);
+app.post('/api/pdf/compress', upload.any(), logHistoryMiddleware('compress'), compressPdf);
 app.post('/api/pdf/watermark', upload.single('file'), logHistoryMiddleware('watermark'), watermarkPdf);
 app.post('/api/pdf/images-to-pdf', upload.array('files', 50), logHistoryMiddleware('images-to-pdf'), imagesToPdf);
 
