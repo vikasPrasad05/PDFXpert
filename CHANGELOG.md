@@ -11,7 +11,8 @@ All notable changes to the **PDFXpert** desktop utility are documented in this f
   - Automatically filters dashboard modules (*AI PDF Chat*, *Summarize PDF*, *Translate PDF*, *Compare PDFs*) instantly.
   - Dynamically hides the **AI Workspace** sidebar link and active **Gemini AI status card** when disabled.
   - Persists settings locally to the offline cache (`localStorage`) so selections are remembered on desktop boot.
-- **Multi-Level PDF Compression**: Integrated 3 distinct target options (Low, Medium, High) into the PDF Compression adjustments sidebar panel.
+- **Interactive PDF Compression Quality Slider**: Replaced static compression options with a high-fidelity sliding range control (15% to 85% target reductions).
+  - **Live Sizing Estimator**: Programmed a real-time reactive size calculator that instantly estimates and displays the final optimized file size in KB dynamically as the user drags the slider.
   - Dynamically calculates, scales, and reports comparative file size parameters (Original size vs Optimized size in KB) and exact percentage reductions after optimization.
   - Tailors local processing save parameters dynamically on the secure backend.
 - **Developer Service Administrator Modal**: Programmed a secret hotkey listener triggered by pressing `Ctrl + D` two times within `500ms`.

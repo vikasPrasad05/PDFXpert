@@ -22,7 +22,7 @@ export default function PDFMasterDashboard() {
   const [enableAi, setEnableAi] = useState(true);
   const [showServiceModal, setShowServiceModal] = useState(false);
   const [disabledTools, setDisabledTools] = useState({});
-  const [compressionLevel, setCompressionLevel] = useState('medium');
+  const [compressRatio, setCompressRatio] = useState(40);
 
   // Global State for UI notifications
   const [toast, setToast] = useState(null);
@@ -291,7 +291,7 @@ export default function PDFMasterDashboard() {
       formData.append('customRanges', splitRanges);
       setProcessingStatus('Splitting PDF segments...');
     } else if (currentView === 'tool-compress') {
-      formData.append('compressionLevel', compressionLevel);
+      formData.append('compressRatio', compressRatio);
       setProcessingStatus('Compressing objects streams...');
     } else if (currentView === 'tool-watermark') {
       formData.append('watermarkText', watermarkText);
@@ -1325,18 +1325,39 @@ export default function PDFMasterDashboard() {
                   )}
 
                   {/* Settings: COMPRESS */}
-                  {currentView === 'tool-compress' && (
+                  {currentView === 'tool-compress' && selectedFiles.length > 0 && selectedFiles[0] && (
                     <div className="form-group">
-                      <label className="form-label">Compression Target</label>
-                      <select 
-                        className="form-select"
-                        value={compressionLevel}
-                        onChange={(e) => setCompressionLevel(e.target.value)}
-                      >
-                        <option value="medium">Recommended (Optimal balance of quality & size)</option>
-                        <option value="high">High Compression (Smallest size, lower quality)</option>
-                        <option value="low">Low Compression (Highest quality, larger size)</option>
-                      </select>
+                      <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span>Target Reduction</span>
+                        <span style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.9rem' }}>{compressRatio}%</span>
+                      </label>
+                      <input 
+                        type="range"
+                        min="15"
+                        max="85"
+                        step="5"
+                        style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer', marginBottom: '12px' }}
+                        value={compressRatio}
+                        onChange={(e) => setCompressRatio(parseInt(e.target.value))}
+                      />
+                      <div style={{
+                        backgroundColor: 'var(--bg-search)',
+                        border: '1px solid var(--border-color)',
+                        borderRadius: '6px',
+                        padding: '12px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px'
+                      }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                          <span style={{ color: 'var(--text-muted)' }}>Current Size:</span>
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{(selectedFiles[0].size / 1024).toFixed(1)} KB</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
+                          <span style={{ color: 'var(--text-muted)' }}>Estimated Output:</span>
+                          <span style={{ fontWeight: 700, color: 'var(--primary)' }}>{((selectedFiles[0].size * (1 - (compressRatio / 100))) / 1024).toFixed(1)} KB</span>
+                        </div>
+                      </div>
                     </div>
                   )}
 
