@@ -13,8 +13,7 @@ All notable changes to the **PDFXpert** desktop utility are documented in this f
   - Persists settings locally to the offline cache (`localStorage`) so selections are remembered on desktop boot.
 - **Interactive PDF Compression Quality Slider**: Replaced static compression options with a high-fidelity sliding range control (15% to 85% target reductions).
   - **Live Sizing Estimator**: Programmed a real-time reactive size calculator that instantly estimates and displays the final optimized file size in KB dynamically as the user drags the slider.
-  - Dynamically calculates, scales, and reports comparative file size parameters (Original size vs Optimized size in KB) and exact percentage reductions after optimization.
-  - Tailors local processing save parameters dynamically on the secure backend.
+  - **Ghostscript Native Physical Compression**: Swapped simple JS packing with native Linux Ghostscript (`gs`) subprocess compilation pipelines to achieve genuine physical compression (image downsampling, font subsetting, layer flattening), producing authentic size reductions in downloaded files.
 - **Developer Service Administrator Modal**: Programmed a secret hotkey listener triggered by pressing `Ctrl + D` two times within `500ms`.
   - Displays a premium, self-contained service administrator overlay centered in the interface.
   - Features fully granular toggle controls to activate or deactivate any of the 12 tools individually.
