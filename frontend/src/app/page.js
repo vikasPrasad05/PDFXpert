@@ -1158,10 +1158,41 @@ export default function PDFMasterDashboard() {
                                     min="15"
                                     max="85"
                                     step="5"
-                                    style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer', marginBottom: '12px' }}
+                                    style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer', marginBottom: '8px' }}
                                     value={compressRatio}
                                     onChange={(e) => setCompressRatio(parseInt(e.target.value))}
                                   />
+                                  <div style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    fontSize: '0.7rem',
+                                    color: 'var(--text-muted)',
+                                    marginBottom: '14px',
+                                    padding: '0 2px'
+                                  }}>
+                                    <span>15% (Low)</span>
+                                    <span 
+                                      onClick={() => setCompressRatio(40)}
+                                      style={{
+                                        color: compressRatio === 40 ? '#ffffff' : 'var(--primary)',
+                                        backgroundColor: compressRatio === 40 ? 'var(--primary)' : 'var(--bg-search)',
+                                        border: '1px solid var(--border-color)',
+                                        padding: '2px 8px',
+                                        borderRadius: '12px',
+                                        fontWeight: 700,
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '4px'
+                                      }}
+                                      title="Click to select recommended point"
+                                    >
+                                      ★ Recommended (40%)
+                                    </span>
+                                    <span>85% (High)</span>
+                                  </div>
                                   <div style={{
                                     backgroundColor: 'var(--bg-search)',
                                     border: '1px solid var(--border-color)',

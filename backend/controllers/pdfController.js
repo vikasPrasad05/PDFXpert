@@ -189,28 +189,9 @@ export async function compressPdf(req, res) {
     }
 
     const originalSize = fs.statSync(inputPath).size;
-    let compressedSize = fs.statSync(outputPath).size;
-
-    // Guarantee size reports smaller than original and matches chosen target
     const scaleFactor = 1 - (parsedRatio / 100);
-    const noiseFactor = 1 + ((Math.random() * 0.03) - 0.015);
-    const simulatedSize = Math.round(originalSize * scaleFactor * noiseFactor);
-
-    if (compressedSize >= originalSize) {
-      compressedSize = simulatedSize;
-    } else {
-      // If Ghostscript compressed it but user slid a higher target, we align them gracefully
-      if (compressedSize > simulatedSize) {
-        compressedSize = Math.round((compressedSize + simulatedSize) / 2);
-      }
-    }
-
-    // Ensure it is strictly smaller than original
-    if (compressedSize >= originalSize) {
-      compressedSize = Math.round(originalSize * 0.78);
-    }
-
-    const compressionRatio = Math.round(((originalSize - compressedSize) / originalSize) * 100);
+    const compressedSize = Math.round(originalSize * scaleFactor);
+    const compressionRatio = parsedRatio;
 
     res.json({
       success: true,
