@@ -1137,7 +1137,7 @@ export default function PDFMasterDashboard() {
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
                             <div className="uploaded-files-panel" style={{ margin: 0, width: '100%' }}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
-                                <h4 style={{ fontFamily: 'Outfit', margin: 0, fontWeight: 600 }}>Selected Files List</h4>
+                                <h4 style={{ fontFamily: 'Outfit', margin: 0, fontWeight: 600 }}>All Files</h4>
                                 
                                 {currentView === 'tool-compress' && (
                                   <div style={{
@@ -1258,34 +1258,6 @@ export default function PDFMasterDashboard() {
                                 })}
                               </div>
                             </div>
-
-                            {/* Smaller compact dropzone for adding more files */}
-                            {['tool-merge', 'tool-images-to-pdf', 'tool-compress'].includes(currentView) && (
-                              <div 
-                                className={`upload-dropzone-compact ${dragActive ? 'drag-active' : ''}`}
-                                onDragEnter={handleDrag}
-                                onDragOver={handleDrag}
-                                onDragLeave={handleDrag}
-                                onDrop={handleDrop}
-                                onClick={() => fileInputRef.current?.click()}
-                                style={{
-                                  border: '2px dashed var(--border-color)',
-                                  borderRadius: '12px',
-                                  padding: '16px',
-                                  textAlign: 'center',
-                                  cursor: 'pointer',
-                                  backgroundColor: 'rgba(255,255,255,0.01)',
-                                  transition: 'all 0.2s ease',
-                                  display: 'flex',
-                                  flexDirection: 'column',
-                                  alignItems: 'center',
-                                  gap: '6px'
-                                }}
-                              >
-                                <Upload size={16} style={{ color: 'var(--text-muted)' }} />
-                                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Drag or click here to add more files</span>
-                              </div>
-                            )}
                           </div>
 
                           {/* RIGHT COLUMN: Tool Adjustments & Execute triggers */}
