@@ -1868,8 +1868,10 @@ export default function PDFMasterDashboard() {
                               </button>
                             </div>
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
+                    </div>
+                  )}
 
                   {/* DISPLAY PDF TO IMAGE CLIENT PREVIEWS */}
                   {pdfToImagePages.length > 0 && (
