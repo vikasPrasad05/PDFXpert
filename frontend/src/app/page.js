@@ -1071,10 +1071,18 @@ export default function PDFMasterDashboard() {
                           onChange={handleFileInputChange}
                         />
                         <div className="upload-icon-circle"><Upload size={32} /></div>
-                        <span className="upload-title">Drag & Drop your files here</span>
-                        <span className="upload-subtitle">
-                          {currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? 'Accepts PNG, JPG, or JPEG graphics' : 'Accepts standard PDF packages'}
-                        </span>
+                        <span className="upload-title">
+  {['tool-merge', 'tool-images-to-pdf', 'tool-compare', 'tool-compress'].includes(currentView) 
+    ? 'Drag & Drop your files here' 
+    : 'Drag & Drop your file here'}
+</span>
+<span className="upload-subtitle">
+  {currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' 
+    ? 'Accepts PNG, JPG, or JPEG graphics' 
+    : ['tool-merge', 'tool-images-to-pdf', 'tool-compare', 'tool-compress'].includes(currentView)
+      ? 'Accepts one or more standard PDF packages'
+      : 'Accepts standard PDF package'}
+</span>
                       </div>
 
                       {/* Display files list */}
