@@ -344,10 +344,18 @@ export default function PDFMasterDashboard() {
     const formData = new FormData();
     const endpoint = getEndpointForView(currentView);
 
-    if (currentView === 'tool-merge' || currentView === 'tool-images-to-pdf' || currentView === 'tool-compress') {
+    if (currentView === 'tool-merge' || currentView === 'tool-images-to-pdf') {
       selectedFiles.forEach((file) => {
         formData.append('files', file);
       });
+    } else if (currentView === 'tool-compress') {
+      if (compressMode === 'individual') {
+        formData.append('files', selectedFiles[activeIndividualIndex]);
+      } else {
+        selectedFiles.forEach((file) => {
+          formData.append('files', file);
+        });
+      }
     } else if (currentView === 'tool-compare') {
       if (selectedFiles.length !== 2) {
         triggerToast('Please select exactly 2 PDFs to compare.', 'warning');
@@ -367,10 +375,10 @@ export default function PDFMasterDashboard() {
       setProcessingStatus('Splitting PDF segments...');
     } else if (currentView === 'tool-compress') {
       if (compressMode === 'individual') {
-        const ratiosArray = selectedFiles.map((_, idx) => individualRatios[idx] ?? 40);
-        formData.append('ratios', JSON.stringify(ratiosArray));
+        formData.append('compressRatio', individualRatios[activeIndividualIndex] ?? 40);
+      } else {
+        formData.append('compressRatio', compressRatio);
       }
-      formData.append('compressRatio', compressRatio);
       setProcessingStatus('Compressing objects streams...');
     } else if (currentView === 'tool-watermark') {
       formData.append('watermarkText', watermarkText);
