@@ -21,6 +21,7 @@ All notable changes to the **PDF Master** desktop utility are documented in this
   - **Default Light Theme**: Flipped the default application appearance to a clean, crisp Slate light mode.
   - **Subdued Accents**: Removed glowing neon borders, glowing shadow filters, and gradient logo backdrops.
   - **Unified Cards & Buttons**: Consolidated card hover animations to a simple, tight Royal Blue border outline with minimal lift, and updated buttons to standard flat borders with `6px` radius.
+  - **Responsive Theme Search Bar**: Upgraded the top navigation bar and search input box to be fully theme-responsive, replacing hardcoded dark-gray layers with clean slate backgrounds (`#F1F5F9` in Light Mode) and a thin, razor-sharp Royal Blue focus outline.
 - **Backend Launch Paths**: Patched Electron's `startBackend` lifecycle inside `electron/main.js` to automatically resolve `app.asar.unpacked/backend/server.js` when running in production mode, guaranteeing that the local node child process never throws path resolution failures.
 - **App Icon Inclusions**: Bundled the window branding asset (`frontend/public/logo.png`) inside production rules, resolving path resolution issues when assigning window icons.
 

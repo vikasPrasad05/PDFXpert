@@ -5,6 +5,7 @@
   --bg-main: #F8FAFC;
   --bg-sidebar: #FFFFFF;
   --bg-card: #FFFFFF;
+  --bg-search: #F1F5F9;
   --border-color: #E2E8F0;
   --border-hover: #CBD5E1;
   
@@ -44,6 +45,7 @@
   --bg-main: #0F172A;
   --bg-sidebar: #1E293B;
   --bg-card: #1E293B;
+  --bg-search: #0F172A;
   --border-color: #334155;
   --border-hover: #475569;
   
@@ -236,26 +238,25 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 0 32px;
-  backdrop-filter: var(--glass-blur);
-  background-color: rgba(11, 15, 25, 0.4);
+  background-color: var(--bg-sidebar);
 }
 
 .search-bar-container {
   display: flex;
   align-items: center;
-  background-color: rgba(255, 255, 255, 0.03);
+  background-color: var(--bg-search);
   border: 1px solid var(--border-color);
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 8px 14px;
   width: 320px;
   gap: 10px;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
 }
 
 .search-bar-container:focus-within {
   border-color: var(--primary);
-  background-color: rgba(255, 255, 255, 0.05);
-  box-shadow: 0 0 12px var(--primary-glow);
+  background-color: var(--bg-sidebar);
+  box-shadow: 0 0 0 1px var(--primary);
 }
 
 .search-input {
