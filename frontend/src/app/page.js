@@ -1243,12 +1243,15 @@ export default function PDFMasterDashboard() {
                                   key={idx} 
                                   className="file-preview-row"
                                   onClick={() => {
-                                    if (compressMode === 'individual' && !isProcessing && !successResult) {
+                                    if (compressMode === 'individual' && !isProcessing) {
+                                      if (successResult) {
+                                        setSuccessResult(null);
+                                      }
                                       setActiveIndividualIndex(idx);
                                     }
                                   }}
                                   style={{
-                                    cursor: (compressMode === 'individual' && !isProcessing && !successResult) ? 'pointer' : 'default',
+                                    cursor: (compressMode === 'individual' && !isProcessing) ? 'pointer' : 'default',
                                     border: isActive ? '1px solid var(--primary)' : '1px solid var(--border-color)',
                                     boxShadow: isActive ? '0 0 10px rgba(58, 134, 255, 0.15)' : 'none',
                                     backgroundColor: isActive ? 'rgba(58, 134, 255, 0.04)' : 'rgba(255, 255, 255, 0.01)',
@@ -1624,9 +1627,12 @@ export default function PDFMasterDashboard() {
                               </div>
                             )}
 
-                            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '16px', marginTop: '4px' }}>
-                              <button className="btn btn-outline" style={{ width: '100%', justifyContent: 'center' }} onClick={resetWorkspace}>
-                                Process New Task
+                            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '16px', marginTop: '4px', display: 'flex', gap: '10px' }}>
+                              <button className="btn btn-outline" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setSuccessResult(null)}>
+                                Adjust settings
+                              </button>
+                              <button className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }} onClick={resetWorkspace}>
+                                Clear all
                               </button>
                             </div>
                           </div>
