@@ -11,6 +11,11 @@ All notable changes to the **PDFXpert** desktop utility are documented in this f
   - Automatically filters dashboard modules (*AI PDF Chat*, *Summarize PDF*, *Translate PDF*, *Compare PDFs*) instantly.
   - Dynamically hides the **AI Workspace** sidebar link and active **Gemini AI status card** when disabled.
   - Persists settings locally to the offline cache (`localStorage`) so selections are remembered on desktop boot.
+- **Developer Service Administrator Modal**: Programmed a secret hotkey listener triggered by pressing `Ctrl + D` two times within `500ms`.
+  - Displays a premium, self-contained service administrator overlay centered in the interface.
+  - Features fully granular toggle controls to activate or deactivate any of the 12 tools individually.
+  - Reactively updates the tools dashboard grid and active sidebar links (like hiding AI Workspace if AI Chat is disabled).
+  - Implements state redirect safeguards to automatically return the user to the dashboard if an active utility is deactivated.
 - **Production Build Packaging Setup**: Configured highly optimized `electron-builder` metrics inside the root `package.json` to build lightweight `.exe` installers:
   - Enabled native `asar` compression archives.
   - Added `asarUnpack` exclusions for all `/backend` files to ensure they can be executed dynamically next to the packaged archive.

@@ -7,7 +7,7 @@ import {
   FileText, Scissors, Combine, ShieldAlert, Sparkles, Languages, 
   Eye, History, Settings, Search, Trash2, Download, Copy, Check, 
   Upload, ArrowLeft, RefreshCw, Layers, Image as ImageIcon, Sparkle,
-  Sliders, Contrast, AlertCircle, FileDigit, HelpCircle, Key, Moon, Sun
+  Sliders, Contrast, AlertCircle, FileDigit, HelpCircle, Key, Moon, Sun, X
 } from 'lucide-react';
 
 export default function PDFMasterDashboard() {
@@ -20,6 +20,8 @@ export default function PDFMasterDashboard() {
   const [geminiKey, setGeminiKey] = useState('');
   const [apiKeyActive, setApiKeyActive] = useState(false);
   const [enableAi, setEnableAi] = useState(true);
+  const [showServiceModal, setShowServiceModal] = useState(false);
+  const [disabledTools, setDisabledTools] = useState({});
 
   // Global State for UI notifications
   const [toast, setToast] = useState(null);
@@ -76,6 +78,16 @@ export default function PDFMasterDashboard() {
     // Load AI enablement status
     const savedEnableAi = localStorage.getItem('pdf-master-enable-ai');
     setEnableAi(savedEnableAi !== 'false');
+
+    // Load individual utilities disabled status
+    const savedDisabled = localStorage.getItem('pdfxpert-disabled-tools');
+    if (savedDisabled) {
+      try {
+        setDisabledTools(JSON.parse(savedDisabled));
+      } catch (e) {
+        console.error('Failed to parse disabled tools', e);
+      }
+    }
 
     // Fetch history from backend Express API
     fetchHistory();
@@ -137,6 +149,46 @@ export default function PDFMasterDashboard() {
     localStorage.setItem('pdf-master-enable-ai', val ? 'true' : 'false');
     triggerToast(val ? 'AI services enabled globally.' : 'AI services disabled globally.', 'success');
   };
+
+  const toggleToolService = (toolId) => {
+    setDisabledTools(prev => {
+      const updated = {
+        ...prev,
+        [toolId]: !prev[toolId]
+      };
+      localStorage.setItem('pdfxpert-disabled-tools', JSON.stringify(updated));
+      triggerToast(updated[toolId] ? 'Utility disabled globally.' : 'Utility enabled globally.', 'success');
+      return updated;
+    });
+  };
+
+  // Keyboard shortcut listener: Ctrl + D 2x within 500ms
+  useEffect(() => {
+    let lastCtrlDTime = 0;
+    const handleKeyDown = (e) => {
+      if (e.ctrlKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        const now = Date.now();
+        if (now - lastCtrlDTime < 500) {
+          setShowServiceModal(prev => !prev);
+        }
+        lastCtrlDTime = now;
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Safe redirect if currently viewing a tool that gets disabled
+  useEffect(() => {
+    if (currentView.startsWith('tool-')) {
+      const toolId = currentView.replace('tool-', '');
+      if (disabledTools[toolId]) {
+        setCurrentView('dashboard');
+        triggerToast('Active service has been disabled by Administrator.', 'error');
+      }
+    }
+  }, [disabledTools, currentView]);
 
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
@@ -495,6 +547,7 @@ export default function PDFMasterDashboard() {
 
   const filteredTools = allTools
     .filter(t => enableAi || !t.isAi)
+    .filter(t => !disabledTools[t.id])
     .filter(t => 
       t.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       t.desc.toLowerCase().includes(searchTerm.toLowerCase())
@@ -541,7 +594,7 @@ export default function PDFMasterDashboard() {
             <Layers size={18} />
             <span>Tools Dashboard</span>
           </div>
-          {enableAi && (
+          {enableAi && !disabledTools['ai-chat'] && (
             <div className={`nav-item ${currentView === 'tool-ai-chat' ? 'active' : ''}`} onClick={() => navigateTo('tool-ai-chat')}>
               <Sparkles size={18} />
               <span>AI Workspace</span>
@@ -1389,6 +1442,101 @@ export default function PDFMasterDashboard() {
 
         </div>
       </main>
+
+      {showServiceModal && (
+        <div className="modal-overlay" onClick={() => setShowServiceModal(false)} style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.65)',
+          display: 'flex',
+          alignItems: 'center',
+          justify-content: center,
+          zIndex: 1000
+        }}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{
+            backgroundColor: 'var(--bg-sidebar)',
+            border: '1px solid var(--border-color)',
+            borderRadius: '6px',
+            padding: '20px',
+            width: '420px',
+            maxWidth: '90%',
+            boxShadow: 'var(--shadow-lg)'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <div>
+                <h2 style={{ fontSize: '1.1rem', fontWeight: 700, fontFamily: 'Outfit', color: 'var(--text-primary)', margin: 0 }}>Service Administrator</h2>
+                <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>Toggle individual utility services globally</p>
+              </div>
+              <button 
+                onClick={() => setShowServiceModal(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  cursor: 'pointer',
+                  padding: '4px'
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            
+            <div style={{ maxHeight: '300px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '8px', paddingRight: '4px', marginBottom: '18px' }}>
+              {allTools.map((tool) => {
+                const isDisabled = !!disabledTools[tool.id];
+                return (
+                  <div key={tool.id} style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justify-content: 'space-between',
+                    padding: '8px 12px',
+                    backgroundColor: 'var(--bg-main)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '6px'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div style={{ color: isDisabled ? 'var(--text-muted)' : 'var(--primary)', display: 'flex', alignItems: 'center' }}>
+                        {tool.icon}
+                      </div>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600, color: isDisabled ? 'var(--text-muted)' : 'var(--text-primary)' }}>{tool.name}</span>
+                    </div>
+                    <button 
+                      onClick={() => toggleToolService(tool.id)}
+                      style={{
+                        padding: '3px 8px',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        borderRadius: '4px',
+                        border: '1px solid',
+                        borderColor: isDisabled ? 'var(--border-color)' : 'rgba(37, 99, 235, 0.3)',
+                        backgroundColor: isDisabled ? 'transparent' : 'rgba(37, 99, 235, 0.1)',
+                        color: isDisabled ? 'var(--text-muted)' : 'var(--primary)',
+                        cursor: 'pointer',
+                        transition: 'all 0.12s ease'
+                      }}
+                    >
+                      {isDisabled ? 'DISABLED' : 'ACTIVE'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button 
+                className="btn btn-outline" 
+                onClick={() => setShowServiceModal(false)}
+                style={{ padding: '6px 12px', fontSize: '0.75rem' }}
+              >
+                Close Manager
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );
