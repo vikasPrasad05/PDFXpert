@@ -215,17 +215,42 @@ export default function PDFMasterDashboard() {
     e.stopPropagation();
     setDragActive(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const filesArray = Array.from(e.dataTransfer.files);
-      setSelectedFiles(filesArray);
-      triggerToast(`${filesArray.length} file(s) uploaded successfully!`, 'success');
+      const newFiles = Array.from(e.dataTransfer.files);
+      const isMultiTool = ['tool-merge', 'tool-images-to-pdf', 'tool-compare', 'tool-compress'].includes(currentView);
+      
+      if (isMultiTool) {
+        setSelectedFiles((prev) => {
+          const existingNames = new Set(prev.map(f => `${f.name}_${f.size}`));
+          const uniqueNewFiles = newFiles.filter(f => !existingNames.has(`${f.name}_${f.size}`));
+          const updated = [...prev, ...uniqueNewFiles];
+          triggerToast(`Added ${uniqueNewFiles.length} new file(s) successfully! Total: ${updated.length}`, 'success');
+          return updated;
+        });
+      } else {
+        setSelectedFiles([newFiles[0]]);
+        triggerToast(`File uploaded successfully!`, 'success');
+      }
     }
   };
 
   const handleFileInputChange = (e) => {
     if (e.target.files && e.target.files[0]) {
-      const filesArray = Array.from(e.target.files);
-      setSelectedFiles(filesArray);
-      triggerToast(`${filesArray.length} file(s) uploaded successfully!`, 'success');
+      const newFiles = Array.from(e.target.files);
+      const isMultiTool = ['tool-merge', 'tool-images-to-pdf', 'tool-compare', 'tool-compress'].includes(currentView);
+      
+      if (isMultiTool) {
+        setSelectedFiles((prev) => {
+          const existingNames = new Set(prev.map(f => `${f.name}_${f.size}`));
+          const uniqueNewFiles = newFiles.filter(f => !existingNames.has(`${f.name}_${f.size}`));
+          const updated = [...prev, ...uniqueNewFiles];
+          triggerToast(`Added ${uniqueNewFiles.length} new file(s) successfully! Total: ${updated.length}`, 'success');
+          return updated;
+        });
+      } else {
+        setSelectedFiles([newFiles[0]]);
+        triggerToast(`File uploaded successfully!`, 'success');
+      }
+      e.target.value = '';
     }
   };
 
