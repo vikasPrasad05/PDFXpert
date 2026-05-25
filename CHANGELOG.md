@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to the **PDF Master** desktop utility are documented in this file.
+
+---
+
+## [1.1.0] - 2026-05-25
+
+### Added
+- **Global AI Feature Toggle**: Integrated a global configurations switch in settings to completely enable or disable all AI-powered services.
+  - Automatically filters dashboard modules (*AI PDF Chat*, *Summarize PDF*, *Translate PDF*, *Compare PDFs*) instantly.
+  - Dynamically hides the **AI Workspace** sidebar link and active **Gemini AI status card** when disabled.
+  - Persists settings locally to the offline cache (`localStorage`) so selections are remembered on desktop boot.
+- **Production Build Packaging Setup**: Configured highly optimized `electron-builder` metrics inside the root `package.json` to build lightweight `.exe` installers:
+  - Enabled native `asar` compression archives.
+  - Added `asarUnpack` exclusions for all `/backend` files to ensure they can be executed dynamically next to the packaged archive.
+  - Included strict file filters to bundle compiled frontend files (`/frontend/out`) and essential logo configurations while completely ignoring `/frontend/node_modules` and heavy development folders.
+
+### Changed
+- **Corporate Styling Redesign**: Standardized the visual theme from space-age gradients and glassmorphism glows to a serious, clean corporate design.
+  - **Default Light Theme**: Flipped the default application appearance to a clean, crisp Slate light mode.
+  - **Subdued Accents**: Removed glowing neon borders, glowing shadow filters, and gradient logo backdrops.
+  - **Unified Cards & Buttons**: Consolidated card hover animations to a simple, tight Royal Blue border outline with minimal lift, and updated buttons to standard flat borders with `6px` radius.
+- **Backend Launch Paths**: Patched Electron's `startBackend` lifecycle inside `electron/main.js` to automatically resolve `app.asar.unpacked/backend/server.js` when running in production mode, guaranteeing that the local node child process never throws path resolution failures.
+- **App Icon Inclusions**: Bundled the window branding asset (`frontend/public/logo.png`) inside production rules, resolving path resolution issues when assigning window icons.
+
+---
+
+## [1.0.0] - 2026-05-23
+
+### Added
+- **Initial Desktop Core Shell**: Created a unified monorepo for Electron window rendering, context isolation preloads, and custom `app://` secure static file routes.
+- **Local REST API Services**: Spun up a standard, decoupled Express server running on port `3001` managing intensive local file uploads (up to 100MB limits).
+- **Core Structural Tools**: Launched native page processing scripts including *PDF Compressing*, *PDF Merging*, *PDF Splitting*, *Watermark Layering*, and *Images to PDF* conversions via `pdf-lib`.
+- **OCR Text Scanning**: Installed offline character recognition engines using `tesseract.js` for scanned document reads.
+- **Conversational Intelligence**: Deployed active Google Gemini API integrations for conversational document sandboxing, layout summaries, and translation packages.
+- **Offline Session History**: Logged success responses into standard local files and provided instant output retrieve-and-download triggers.

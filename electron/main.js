@@ -1,0 +1,166 @@
+const { app, BrowserWindow, protocol } = require('electron');
+const path = require('path');
+const { spawn } = require('child_process');
+const fs = require('fs');
+
+let mainWindow;
+let backendProcess;
+
+// Check if running in development mode
+const isDev = process.env.NODE_ENV !== 'production' && !app.isPackaged;
+
+// 1. Register custom 'app' scheme as standard, secure, and fetch-supporting (MUST run before app is ready)
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+]);
+
+function registerAppProtocol() {
+  protocol.handle('app', async (request) => {
+    try {
+      const parsedUrl = new URL(request.url);
+      let pathname = parsedUrl.pathname;
+
+      // Default empty paths to index.html
+      if (pathname === '/' || pathname === '') {
+        pathname = '/index.html';
+      }
+
+      // Map requests directly to Next.js exported build folder: frontend/out
+      let filePath = path.join(__dirname, '..', 'frontend', 'out', pathname);
+      
+      // Normalize to prevent directory traversal and verify boundaries
+      filePath = path.normalize(filePath);
+      const outDir = path.normalize(path.join(__dirname, '..', 'frontend', 'out'));
+
+      if (!filePath.startsWith(outDir)) {
+        return new Response('Access Denied', { status: 403 });
+      }
+
+      // If file doesn't exist and does not have an extension, route to index.html (Next.js client-side fallback)
+      if (!fs.existsSync(filePath)) {
+        if (!path.extname(filePath)) {
+          filePath = path.join(outDir, 'index.html');
+        } else {
+          return new Response('File Not Found', { status: 404 });
+        }
+      }
+
+      // Detect standard Mime Types for Next.js assets
+      const mimeTypes = {
+        '.html': 'text/html',
+        '.js': 'text/javascript',
+        '.css': 'text/css',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.gif': 'image/gif',
+        '.svg': 'image/svg+xml',
+        '.json': 'application/json',
+        '.woff': 'font/woff',
+        '.woff2': 'font/woff2',
+      };
+
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = mimeTypes[ext] || 'application/octet-stream';
+      const fileBuffer = fs.readFileSync(filePath);
+
+      return new Response(fileBuffer, {
+        headers: { 
+          'content-type': contentType,
+          // Prevent CORS or caching issues for local files
+          'access-control-allow-origin': '*' 
+        }
+      });
+    } catch (error) {
+      console.error(`App Protocol Handler Error for ${request.url}:`, error);
+      return new Response('Internal Protocol Error', { status: 500 });
+    }
+  });
+}
+
+function startBackend() {
+  console.log('Starting PDF Master backend...');
+  let serverPath = path.join(__dirname, '..', 'backend', 'server.js');
+  
+  // In packaged mode, the backend files are located inside the unpacked folder next to the ASAR archive
+  if (app.isPackaged) {
+    serverPath = serverPath.replace('app.asar', 'app.asar.unpacked');
+  }
+  
+  // Launch backend node process on port 3001
+  backendProcess = spawn('node', [serverPath], {
+    env: { ...process.env, PORT: '3001', NODE_ENV: 'production' },
+    stdio: 'inherit',
+    shell: true
+  });
+
+  backendProcess.on('error', (err) => {
+    console.error('Failed to start backend process:', err);
+  });
+
+  backendProcess.on('exit', (code) => {
+    console.log(`Backend process exited with code ${code}`);
+  });
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 850,
+    minWidth: 1000,
+    minHeight: 700,
+    title: 'PDF Master - Ultimate Desktop App',
+    icon: path.join(__dirname, '..', 'frontend', 'public', 'logo.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+    titleBarStyle: 'default',
+  });
+
+  if (isDev) {
+    // In development, load from Next.js local dev server (supporting Fast Refresh & Turbopack)
+    mainWindow.loadURL('http://localhost:3000');
+  } else {
+    // In production, load natively from Next.js static files via custom secure 'app' scheme
+    mainWindow.loadURL('app://./index.html');
+  }
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+app.whenReady().then(() => {
+  // Register app:// scheme routing
+  registerAppProtocol();
+  
+  // Launch processes
+  startBackend();
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+app.on('window-all-closed', () => {
+  // Kill backend process when app exits
+  if (backendProcess) {
+    console.log('Terminating backend process...');
+    backendProcess.kill();
+  }
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
+// Ensure backend is killed if process is terminated unexpectedly
+process.on('exit', () => {
+  if (backendProcess) {
+    backendProcess.kill();
+  }
+});

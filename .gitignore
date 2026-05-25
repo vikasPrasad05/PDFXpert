@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Production builds
+dist/
+build/
+out/
+frontend/out/
+frontend/.next/
+.next/
+
+# Local configuration files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Database / uploads / generated outputs
+uploads/
+uploads/outputs/
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
