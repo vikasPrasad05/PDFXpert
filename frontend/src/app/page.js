@@ -1108,7 +1108,7 @@ export default function PDFMasterDashboard() {
               </div>
 
               <div className="workspace-single-column" style={{
-                maxWidth: selectedFiles.length > 0 && !isProcessing && !successResult && pdfToImagePages.length === 0 ? '1000px' : '760px',
+                maxWidth: selectedFiles.length > 0 && pdfToImagePages.length === 0 ? '1100px' : '760px',
                 margin: '0',
                 width: '100%',
                 display: 'flex',
@@ -1120,369 +1120,461 @@ export default function PDFMasterDashboard() {
                 {/* Workspace Left Column: Upload Panels, Previews, & Success Panels */}
                 <div className="workspace-left-pane" style={{ width: '100%' }}>
                   
-                  {isProcessing && (
-                    <div className="loading-overlay">
-                      <div className="spinner-circle"></div>
-                      <span style={{ fontWeight: 600 }}>{processingStatus}</span>
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Keeping things secure & responsive.</span>
+                  {selectedFiles.length === 0 ? (
+                    /* Drag & Drop Upload Zone when no files are selected */
+                    <div 
+                      className={`upload-dropzone ${allTools.find(t => `tool-${t.id}` === currentView)?.color} ${dragActive ? 'drag-active' : ''}`}
+                      onDragEnter={handleDrag}
+                      onDragOver={handleDrag}
+                      onDragLeave={handleDrag}
+                      onDrop={handleDrop}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <input 
+                        type="file" 
+                        ref={fileInputRef} 
+                        style={{ display: 'none' }} 
+                        multiple={currentView === 'tool-merge' || currentView === 'tool-images-to-pdf' || currentView === 'tool-compare' || currentView === 'tool-compress'}
+                        accept={currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? 'image/png, image/jpeg, image/jpg' : '.pdf'}
+                        onChange={handleFileInputChange}
+                      />
+                      <div className="upload-icon-circle"><Upload size={32} /></div>
+                      <span className="upload-title">
+                        {['tool-merge', 'tool-images-to-pdf', 'tool-compare', 'tool-compress'].includes(currentView) 
+                          ? 'Drag & Drop your files here' 
+                          : 'Drag & Drop your file here'}
+                      </span>
+                      <span className="upload-subtitle">
+                        {currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' 
+                          ? 'Accepts PNG, JPG, or JPEG graphics' 
+                          : ['tool-merge', 'tool-images-to-pdf', 'tool-compare', 'tool-compress'].includes(currentView)
+                            ? 'Accepts one or more standard PDF packages'
+                            : 'Accepts standard PDF package'}
+                      </span>
                     </div>
-                  )}
-
-                  {!isProcessing && !successResult && pdfToImagePages.length === 0 && (
-                    <>
-                      {/* Drag & Drop Upload Zone */}
-                      <div 
-                        className={`upload-dropzone ${allTools.find(t => `tool-${t.id}` === currentView)?.color} ${dragActive ? 'drag-active' : ''}`}
-                        onDragEnter={handleDrag}
-                        onDragOver={handleDrag}
-                        onDragLeave={handleDrag}
-                        onDrop={handleDrop}
-                        onClick={() => fileInputRef.current?.click()}
-                      >
-                        <input 
-                          type="file" 
-                          ref={fileInputRef} 
-                          style={{ display: 'none' }} 
-                          multiple={currentView === 'tool-merge' || currentView === 'tool-images-to-pdf' || currentView === 'tool-compare' || currentView === 'tool-compress'}
-                          accept={currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? 'image/png, image/jpeg, image/jpg' : '.pdf'}
-                          onChange={handleFileInputChange}
-                        />
-                        <div className="upload-icon-circle"><Upload size={32} /></div>
-                        <span className="upload-title">
-  {['tool-merge', 'tool-images-to-pdf', 'tool-compare', 'tool-compress'].includes(currentView) 
-    ? 'Drag & Drop your files here' 
-    : 'Drag & Drop your file here'}
-</span>
-<span className="upload-subtitle">
-  {currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' 
-    ? 'Accepts PNG, JPG, or JPEG graphics' 
-    : ['tool-merge', 'tool-images-to-pdf', 'tool-compare', 'tool-compress'].includes(currentView)
-      ? 'Accepts one or more standard PDF packages'
-      : 'Accepts standard PDF package'}
-</span>
-                      </div>
-
-                      {/* Display files list */}
-                      {/* Display files list and options side by side in 2 columns */}
-                      {selectedFiles.length > 0 && (
-                        <div className="workspace-split-columns" style={{
-                          display: 'grid',
-                          gridTemplateColumns: '1.2fr 1fr',
-                          gap: '24px',
-                          alignItems: 'start',
-                          width: '100%'
-                        }}>
-                          {/* LEFT COLUMN: Files List & compact drag & drop zone */}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
-                            <div className="uploaded-files-panel" style={{ margin: 0, width: '100%' }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
-                                <h4 style={{ fontFamily: 'Outfit', margin: 0, fontWeight: 600 }}>All Files</h4>
-                                
-                                {currentView === 'tool-compress' && (
-                                  <div style={{
-                                    display: 'flex',
-                                    backgroundColor: 'var(--bg-search)',
-                                    border: '1px solid var(--border-color)',
-                                    borderRadius: '8px',
-                                    padding: '2px',
-                                    gap: '2px'
-                                  }}>
-                                    <button 
-                                      onClick={() => {
-                                        setCompressMode('all');
-                                      }}
-                                      style={{
-                                        border: 'none',
-                                        background: compressMode === 'all' ? 'var(--primary)' : 'transparent',
-                                        color: compressMode === 'all' ? '#ffffff' : 'var(--text-muted)',
-                                        fontSize: '0.7rem',
-                                        fontWeight: 700,
-                                        padding: '4px 10px',
-                                        borderRadius: '6px',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s ease'
-                                      }}
-                                    >
-                                      Compress All
-                                    </button>
-                                    <button 
-                                      onClick={() => {
-                                        setCompressMode('individual');
-                                        setActiveIndividualIndex(0);
-                                      }}
-                                      style={{
-                                        border: 'none',
-                                        background: compressMode === 'individual' ? 'var(--primary)' : 'transparent',
-                                        color: compressMode === 'individual' ? '#ffffff' : 'var(--text-muted)',
-                                        fontSize: '0.7rem',
-                                        fontWeight: 700,
-                                        padding: '4px 10px',
-                                        borderRadius: '6px',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s ease'
-                                      }}
-                                    >
-                                      Compress Indiv.
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-
-                              <div style={{ 
-                                display: 'flex', 
-                                flexDirection: 'column', 
-                                gap: '10px', 
-                                maxHeight: '380px', 
-                                overflowY: 'auto', 
-                                paddingRight: '4px' 
+                  ) : (
+                    /* Display files list and options side by side in 2 columns */
+                    <div className="workspace-split-columns" style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1.2fr 1.1fr',
+                      gap: '24px',
+                      alignItems: 'start',
+                      width: '100%'
+                    }}>
+                      {/* LEFT COLUMN: All Files List */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
+                        <div className="uploaded-files-panel" style={{ margin: 0, width: '100%' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
+                            <h4 style={{ fontFamily: 'Outfit', margin: 0, fontWeight: 600 }}>All Files</h4>
+                            
+                            {currentView === 'tool-compress' && !isProcessing && !successResult && (
+                              <div style={{
+                                display: 'flex',
+                                backgroundColor: 'var(--bg-search)',
+                                border: '1px solid var(--border-color)',
+                                borderRadius: '8px',
+                                padding: '2px',
+                                gap: '2px'
                               }}>
-                                {selectedFiles.map((file, idx) => {
-                                  const isActive = compressMode === 'individual' && activeIndividualIndex === idx;
-                                  return (
-                                    <div 
-                                      key={idx} 
-                                      className="file-preview-row"
-                                      onClick={() => {
-                                        if (compressMode === 'individual') {
-                                          setActiveIndividualIndex(idx);
-                                        }
-                                      }}
-                                      style={{
-                                        cursor: compressMode === 'individual' ? 'pointer' : 'default',
-                                        border: isActive ? '1px solid var(--primary)' : '1px solid var(--border-color)',
-                                        boxShadow: isActive ? '0 0 10px rgba(58, 134, 255, 0.15)' : 'none',
-                                        backgroundColor: isActive ? 'rgba(58, 134, 255, 0.04)' : 'rgba(255, 255, 255, 0.01)',
-                                        transition: 'all 0.2s ease',
-                                        position: 'relative'
-                                      }}
-                                    >
-                                      <div className="file-info-col" style={{ flex: 1 }}>
-                                        <div className={currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? 'file-icon-image' : 'file-icon-pdf'}>
-                                          {currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? <ImageIcon size={18} /> : <FileText size={18} />}
-                                        </div>
-                                        <div className="file-name-meta">
-                                          <span className="name" style={{ color: isActive ? 'var(--primary)' : 'var(--text-primary)', fontWeight: isActive ? 600 : 400 }}>{file.name}</span>
-                                          <span className="meta">
-                                            {(file.size / 1024).toFixed(1)} KB
-                                            {compressMode === 'individual' && currentView === 'tool-compress' && (
-                                              <span style={{ marginLeft: '8px', color: 'var(--text-muted)' }}>
-                                                (Ratio: <span style={{ color: 'var(--primary)', fontWeight: 700 }}>{individualRatios[idx] ?? 40}%</span>)
-                                              </span>
-                                            )}
-                                          </span>
-                                        </div>
-                                      </div>
-
-                                      {/* Selection configurations indicator badge */}
-                                      {isActive && (
-                                        <div style={{
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                          gap: '4px',
-                                          color: 'var(--primary)',
-                                          fontSize: '0.7rem',
-                                          fontWeight: 700,
-                                          marginRight: '12px'
-                                        }}>
-                                          <Check size={12} />
-                                          <span>Configuring</span>
-                                        </div>
-                                      )}
-
-                                      <button 
-                                        className="btn btn-outline" 
-                                        style={{ padding: '6px', zIndex: 5 }} 
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          removeFile(idx);
-                                        }}
-                                      >
-                                        <Trash2 size={16} style={{ color: 'var(--color-compress)' }} />
-                                      </button>
-                                    </div>
-                                  );
-                                })}
+                                <button 
+                                  onClick={() => {
+                                    setCompressMode('all');
+                                  }}
+                                  style={{
+                                    border: 'none',
+                                    background: compressMode === 'all' ? 'var(--primary)' : 'transparent',
+                                    color: compressMode === 'all' ? '#ffffff' : 'var(--text-muted)',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 700,
+                                    padding: '4px 10px',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s ease'
+                                  }}
+                                >
+                                  Compress All
+                                </button>
+                                <button 
+                                  onClick={() => {
+                                    setCompressMode('individual');
+                                    setActiveIndividualIndex(0);
+                                  }}
+                                  style={{
+                                    border: 'none',
+                                    background: compressMode === 'individual' ? 'var(--primary)' : 'transparent',
+                                    color: compressMode === 'individual' ? '#ffffff' : 'var(--text-muted)',
+                                    fontSize: '0.7rem',
+                                    fontWeight: 700,
+                                    padding: '4px 10px',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    transition: 'all 0.2s ease'
+                                  }}
+                                >
+                                  Compress Indiv.
+                                </button>
                               </div>
-                            </div>
+                            )}
                           </div>
 
-                          {/* RIGHT COLUMN: Tool Adjustments & Execute triggers */}
-                          <div className="uploaded-files-panel" style={{ margin: 0, width: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                            {['tool-split', 'tool-compress', 'tool-watermark', 'tool-translate'].includes(currentView) ? (
-                              <div className="tool-adjustments-inline" style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '16px'
-                              }}>
-                                <h4 style={{ fontFamily: 'Outfit', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-                                  <Sliders size={16} style={{ color: 'var(--primary)' }} />
-                                  <span>Tool Adjustments</span>
-                                </h4>
-                                
-                                {/* Settings: SPLIT */}
-                                {currentView === 'tool-split' && (
-                                  <>
-                                    <div className="form-group">
-                                      <label className="form-label">Splitting Mode</label>
-                                      <select 
-                                        className="form-select"
-                                        value={splitMode}
-                                        onChange={(e) => setSplitMode(e.target.value)}
-                                      >
-                                        <option value="all">Split every page individually</option>
-                                        <option value="range">Extract custom ranges</option>
-                                      </select>
+                          <div style={{ 
+                            display: 'flex', 
+                            flexDirection: 'column', 
+                            gap: '10px', 
+                            maxHeight: '380px', 
+                            overflowY: 'auto', 
+                            paddingRight: '4px' 
+                          }}>
+                            {selectedFiles.map((file, idx) => {
+                              const isActive = compressMode === 'individual' && activeIndividualIndex === idx;
+                              return (
+                                <div 
+                                  key={idx} 
+                                  className="file-preview-row"
+                                  onClick={() => {
+                                    if (compressMode === 'individual' && !isProcessing && !successResult) {
+                                      setActiveIndividualIndex(idx);
+                                    }
+                                  }}
+                                  style={{
+                                    cursor: (compressMode === 'individual' && !isProcessing && !successResult) ? 'pointer' : 'default',
+                                    border: isActive ? '1px solid var(--primary)' : '1px solid var(--border-color)',
+                                    boxShadow: isActive ? '0 0 10px rgba(58, 134, 255, 0.15)' : 'none',
+                                    backgroundColor: isActive ? 'rgba(58, 134, 255, 0.04)' : 'rgba(255, 255, 255, 0.01)',
+                                    transition: 'all 0.2s ease',
+                                    position: 'relative'
+                                  }}
+                                >
+                                  <div className="file-info-col" style={{ flex: 1 }}>
+                                    <div className={currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? 'file-icon-image' : 'file-icon-pdf'}>
+                                      {currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? <ImageIcon size={18} /> : <FileText size={18} />}
                                     </div>
-
-                                    {splitMode === 'range' && (
-                                      <div className="form-group">
-                                        <label className="form-label">Page Ranges</label>
-                                        <input 
-                                          type="text" 
-                                          className="form-input" 
-                                          value={splitRanges}
-                                          onChange={(e) => setSplitRanges(e.target.value)}
-                                        />
-                                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                                          Example formats: "1-3, 5, 8-10"
-                                        </span>
-                                      </div>
-                                    )}
-                                  </>
-                                )}
-
-                                {/* Settings: COMPRESS */}
-                                {currentView === 'tool-compress' && selectedFiles.length > 0 && (
-                                  <div className="form-group">
-                                    {compressMode === 'individual' ? (
-                                      <div style={{
-                                        backgroundColor: 'var(--bg-search)',
-                                        borderLeft: '4px solid var(--primary)',
-                                        borderRadius: '0 6px 6px 0',
-                                        padding: '10px 14px',
-                                        marginBottom: '16px'
-                                      }}>
-                                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Configuring Item {activeIndividualIndex + 1} of {selectedFiles.length}</span>
-                                        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                          {selectedFiles[activeIndividualIndex]?.name || `File ${activeIndividualIndex + 1}`}
-                                        </span>
-                                      </div>
-                                    ) : null}
-
-                                    <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                      <span>Target Reduction</span>
-                                      <span style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.9rem' }}>
-                                        {compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio}%
+                                    <div className="file-name-meta">
+                                      <span className="name" style={{ color: isActive ? 'var(--primary)' : 'var(--text-primary)', fontWeight: isActive ? 600 : 400 }}>{file.name}</span>
+                                      <span className="meta">
+                                        {(file.size / 1024).toFixed(1)} KB
+                                        {compressMode === 'individual' && currentView === 'tool-compress' && (
+                                          <span style={{ marginLeft: '8px', color: 'var(--text-muted)' }}>
+                                            (Ratio: <span style={{ color: 'var(--primary)', fontWeight: 700 }}>{individualRatios[idx] ?? 40}%</span>)
+                                          </span>
+                                        )}
                                       </span>
-                                    </label>
-                                    <input 
-                                      type="range"
-                                      min="15"
-                                      max="85"
-                                      step="5"
-                                      style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer', marginBottom: '8px' }}
-                                      value={compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio}
-                                      onChange={(e) => {
-                                        const val = parseInt(e.target.value);
-                                        if (compressMode === 'individual') {
-                                          setIndividualRatios(prev => ({
-                                            ...prev,
-                                            [activeIndividualIndex]: val
-                                          }));
-                                        } else {
-                                          setCompressRatio(val);
-                                        }
-                                      }}
-                                    />
-                                    <div style={{
-                                      display: 'flex',
-                                      justifyContent: 'space-between',
-                                      alignItems: 'center',
-                                      fontSize: '0.7rem',
-                                      color: 'var(--text-muted)',
-                                      marginBottom: '14px',
-                                      padding: '0 2px'
-                                    }}>
-                                      <span>15% (Low)</span>
-                                      <span 
-                                        onClick={() => {
-                                          if (compressMode === 'individual') {
-                                            setIndividualRatios(prev => ({
-                                              ...prev,
-                                              [activeIndividualIndex]: 40
-                                            }));
-                                          } else {
-                                            setCompressRatio(40);
-                                          }
-                                        }}
-                                        style={{
-                                          color: (compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio) === 40 ? '#ffffff' : 'var(--primary)',
-                                          backgroundColor: (compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio) === 40 ? 'var(--primary)' : 'var(--bg-search)',
-                                          border: '1px solid var(--border-color)',
-                                          padding: '2px 8px',
-                                          borderRadius: '12px',
-                                          fontWeight: 700,
-                                          cursor: 'pointer',
-                                          transition: 'all 0.2s ease',
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                          gap: '4px'
-                                        }}
-                                        title="Click to select recommended point"
-                                      >
-                                        ★ Recommended (40%)
-                                      </span>
-                                      <span>85% (High)</span>
-                                    </div>
-                                    <div style={{
-                                      backgroundColor: 'var(--bg-search)',
-                                      border: '1px solid var(--border-color)',
-                                      borderRadius: '6px',
-                                      padding: '12px',
-                                      display: 'flex',
-                                      flexDirection: 'column',
-                                      gap: '6px'
-                                    }}>
-                                      {compressMode === 'individual' ? (
-                                        <>
-                                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                                            <span style={{ color: 'var(--text-muted)' }}>Current File Size:</span>
-                                            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                                              {((selectedFiles[activeIndividualIndex]?.size || 0) / 1024).toFixed(1)} KB
-                                            </span>
-                                          </div>
-                                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                                            <span style={{ color: 'var(--text-muted)' }}>Estimated Output:</span>
-                                            <span style={{ fontWeight: 700, color: 'var(--primary)' }}>
-                                              {(((selectedFiles[activeIndividualIndex]?.size || 0) * (1 - ((individualRatios[activeIndividualIndex] ?? 40) / 100))) / 1024).toFixed(1)} KB
-                                            </span>
-                                          </div>
-                                        </>
-                                      ) : (
-                                        <>
-                                          {selectedFiles.length > 1 && (
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '6px', marginBottom: '4px' }}>
-                                              <span style={{ color: 'var(--text-muted)' }}>Batch Count:</span>
-                                              <span style={{ fontWeight: 700, color: 'var(--primary)' }}>{selectedFiles.length} files</span>
-                                            </div>
-                                          )}
-                                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                                            <span style={{ color: 'var(--text-muted)' }}>{selectedFiles.length > 1 ? 'Total Size:' : 'Current Size:'}</span>
-                                            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                                              {(selectedFiles.reduce((acc, f) => acc + f.size, 0) / 1024).toFixed(1)} KB
-                                            </span>
-                                          </div>
-                                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                                            <span style={{ color: 'var(--text-muted)' }}>{selectedFiles.length > 1 ? 'Total Estimated Output:' : 'Estimated Output:'}</span>
-                                            <span style={{ fontWeight: 700, color: 'var(--primary)' }}>
-                                              {((selectedFiles.reduce((acc, f) => acc + f.size, 0) * (1 - (compressRatio / 100))) / 1024).toFixed(1)} KB
-                                            </span>
-                                          </div>
-                                        </>
-                                      )}
                                     </div>
                                   </div>
-                                )}
+
+                                  {/* Selection configurations indicator badge */}
+                                  {isActive && !isProcessing && !successResult && (
+                                    <div style={{
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: '4px',
+                                      color: 'var(--primary)',
+                                      fontSize: '0.7rem',
+                                      fontWeight: 700,
+                                      marginRight: '12px'
+                                    }}>
+                                      <Check size={12} />
+                                      <span>Configuring</span>
+                                    </div>
+                                  )}
+
+                                  {!isProcessing && !successResult && (
+                                    <button 
+                                      className="btn btn-outline" 
+                                      style={{ padding: '6px', zIndex: 5 }} 
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        removeFile(idx);
+                                      }}
+                                    >
+                                      <Trash2 size={16} style={{ color: 'var(--color-compress)' }} />
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* RIGHT COLUMN: Tool Adjustments / Loading spinner / Result details inline */}
+                      <div className="uploaded-files-panel" style={{ margin: 0, width: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                        {isProcessing ? (
+                          /* Loading state inside sidebar */
+                          <div style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '16px',
+                            padding: '40px 20px',
+                            textAlign: 'center',
+                            minHeight: '300px'
+                          }}>
+                            <div className="spinner-circle" style={{ width: '48px', height: '48px', borderWidth: '4px', borderColor: 'var(--primary) transparent var(--primary) transparent' }}></div>
+                            <h3 style={{ fontFamily: 'Outfit', fontWeight: 700, margin: 0 }}>Processing Task</h3>
+                            <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>{processingStatus}</span>
+                            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Keeping things secure & responsive. Please wait...</span>
+                          </div>
+                        ) : successResult ? (
+                          /* Success panel inside sidebar */
+                          <div style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '20px',
+                            textAlign: 'center'
+                          }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                              <div className="success-icon-badge" style={{ backgroundColor: 'rgba(46, 204, 113, 0.15)', color: '#2ecc71', width: '56px', height: '56px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                <Check size={28} />
+                              </div>
+                              <h3 style={{ fontFamily: 'Outfit', fontWeight: 700, margin: 0 }}>Task Success!</h3>
+                              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>Saved securely inside your local workspace.</p>
+                            </div>
+
+                            {/* Dynamic Page Preview */}
+                            {successPreviewUrl && (
+                              <div style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                gap: '8px',
+                                width: '100%',
+                                margin: '6px 0'
+                              }}>
+                                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                                  {successResult.isBatch ? 'Preview of First Compressed PDF' : 'Compressed PDF Preview'}
+                                </span>
+                                <div style={{
+                                  border: '1px solid var(--border-color)',
+                                  borderRadius: '8px',
+                                  boxShadow: '0 8px 30px rgba(0, 0, 0, 0.4)',
+                                  overflow: 'hidden',
+                                  backgroundColor: '#ffffff',
+                                  padding: '4px',
+                                  width: '130px',
+                                  height: '170px',
+                                  display: 'flex',
+                                  justifyContent: 'center',
+                                  alignItems: 'center'
+                                }}>
+                                  <img 
+                                    src={successPreviewUrl} 
+                                    alt="PDF First Page Preview" 
+                                    style={{ 
+                                      width: '100%', 
+                                      height: '100%', 
+                                      objectFit: 'contain',
+                                      borderRadius: '4px'
+                                    }} 
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Compression stats summary card */}
+                            {currentView === 'tool-compress' && (
+                              <div style={{ 
+                                display: 'flex', 
+                                justifyContent: 'space-around', 
+                                backgroundColor: 'var(--bg-search)', 
+                                padding: '12px 8px', 
+                                borderRadius: '8px',
+                                border: '1px solid var(--border-color)'
+                              }}>
+                                <div style={{ textAlign: 'center' }}>
+                                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', fontWeight: 600 }}>ORIGINAL</span>
+                                  <span style={{ fontWeight: 700, fontSize: '0.85rem' }}>{(successResult.originalSize / 1024).toFixed(1)} KB</span>
+                                </div>
+                                <div style={{ textAlign: 'center' }}>
+                                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', fontWeight: 600 }}>OPTIMIZED</span>
+                                  <span style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--color-ai)' }}>{(successResult.compressedSize / 1024).toFixed(1)} KB</span>
+                                </div>
+                                <div style={{ textAlign: 'center' }}>
+                                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', display: 'block', fontWeight: 600 }}>REDUCED</span>
+                                  <span style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--color-ai)' }}>{successResult.compressionRatio}%</span>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Main CTA triggers */}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                              {successResult.downloadUrl && (
+                                <button 
+                                  className="btn btn-primary" 
+                                  style={{ width: '100%', justifyContent: 'center', padding: '10px', gap: '8px' }}
+                                  onClick={() => {
+                                    const fileUrl = `http://localhost:3001${successResult.downloadUrl}`;
+                                    window.open(fileUrl, '_blank');
+                                  }}
+                                >
+                                  <Eye size={16} />
+                                  <span>Open Compressed File</span>
+                                </button>
+                              )}
+
+                              {successResult.downloadUrl && (
+                                <a 
+                                  href={`http://localhost:3001${successResult.downloadUrl}`} 
+                                  download={selectedFiles[0]?.name || 'compressed_output.pdf'}
+                                  className="btn btn-outline" 
+                                  style={{ width: '100%', justifyContent: 'center', padding: '10px' }}
+                                >
+                                  <Download size={16} />
+                                  <span>Download Output PDF</span>
+                                </a>
+                              )}
+                            </div>
+
+                            {/* Batch list downloads inside results pane */}
+                            {currentView === 'tool-compress' && successResult.isBatch && successResult.files && (
+                              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '180px', overflowY: 'auto', textAlign: 'left' }}>
+                                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: '2px' }}>
+                                  Compressed Files in Batch
+                                </span>
+                                {successResult.files.map((fl, index) => (
+                                  <div key={index} style={{ 
+                                    display: 'flex', 
+                                    justifyContent: 'space-between', 
+                                    alignItems: 'center', 
+                                    backgroundColor: 'rgba(255,255,255,0.01)', 
+                                    padding: '8px 10px', 
+                                    borderRadius: '6px', 
+                                    border: '1px solid var(--border-color)',
+                                    fontSize: '0.75rem'
+                                  }}>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', overflow: 'hidden', flex: 1, marginRight: '8px' }}>
+                                      <span style={{ fontWeight: 600, textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                                        {fl.originalName}
+                                      </span>
+                                      <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
+                                        {(fl.compressedSize / 1024).toFixed(1)} KB ({fl.compressionRatio}% smaller)
+                                      </span>
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '4px' }}>
+                                      <button
+                                        className="btn btn-outline"
+                                        style={{ padding: '4px 8px', fontSize: '0.7rem' }}
+                                        onClick={() => window.open(`http://localhost:3001${fl.downloadUrl}`, '_blank')}
+                                      >
+                                        Open
+                                      </button>
+                                      <a 
+                                        href={`http://localhost:3001${fl.downloadUrl}`} 
+                                        download={fl.originalName}
+                                        className="btn btn-outline" 
+                                        style={{ padding: '4px 8px', fontSize: '0.7rem' }}
+                                      >
+                                        <Download size={12} />
+                                      </a>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Split files list inside success */}
+                            {currentView === 'tool-split' && successResult.files && (
+                              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '180px', overflowY: 'auto', textAlign: 'left' }}>
+                                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: '2px' }}>
+                                  Extracted Split Segments
+                                </span>
+                                {successResult.files.map((fl, index) => (
+                                  <div key={index} style={{ 
+                                    display: 'flex', 
+                                    justifyContent: 'space-between', 
+                                    alignItems: 'center', 
+                                    backgroundColor: 'rgba(255,255,255,0.01)', 
+                                    padding: '8px 10px', 
+                                    borderRadius: '6px', 
+                                    border: '1px solid var(--border-color)',
+                                    fontSize: '0.75rem'
+                                  }}>
+                                    <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, marginRight: '8px' }}>
+                                      {fl.filename}
+                                    </span>
+                                    <div style={{ display: 'flex', gap: '4px' }}>
+                                      <button
+                                        className="btn btn-outline"
+                                        style={{ padding: '4px 8px', fontSize: '0.7rem' }}
+                                        onClick={() => window.open(`http://localhost:3001${fl.downloadUrl}`, '_blank')}
+                                      >
+                                        Open
+                                      </button>
+                                      <a 
+                                        href={`http://localhost:3001${fl.downloadUrl}`} 
+                                        download={fl.filename}
+                                        className="btn btn-outline" 
+                                        style={{ padding: '4px 8px', fontSize: '0.7rem' }}
+                                      >
+                                        <Download size={12} />
+                                      </a>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Extracted ASCII / translation data inside success */}
+                            {ocrText && (
+                              <div style={{ width: '100%', textAlign: 'left', marginTop: '4px' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                                  <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-muted)' }}>EXTRACTED ASCII DATA</span>
+                                  <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.7rem' }} onClick={() => copyToClipboard(ocrText)}>
+                                    <Copy size={10} />
+                                    <span>Copy Data</span>
+                                  </button>
+                                </div>
+                                <div style={{
+                                  backgroundColor: 'rgba(0,0,0,0.15)',
+                                  border: '1px solid var(--border-color)',
+                                  borderRadius: '8px',
+                                  padding: '10px 12px',
+                                  maxHeight: '180px',
+                                  overflowY: 'auto',
+                                  fontFamily: 'monospace',
+                                  fontSize: '0.75rem',
+                                  whiteSpace: 'pre-wrap',
+                                  color: 'var(--text-secondary)'
+                                }}>
+                                  {ocrText}
+                                </div>
+                              </div>
+                            )}
+
+                            {translatedText && (
+                              <div style={{ width: '100%', textAlign: 'left', marginTop: '4px' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                                  <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-muted)' }}>{targetLang.toUpperCase()} TRANSLATED VIEW</span>
+                                  <button className="btn btn-outline" style={{ padding: '4px 8px', fontSize: '0.7rem' }} onClick={() => copyToClipboard(translatedText)}>
+                                    <Copy size={10} />
+                                    <span>Copy</span>
+                                  </button>
+                                </div>
+                                <div style={{
+                                  backgroundColor: 'rgba(0,0,0,0.15)',
+                                  border: '1px solid var(--border-color)',
+                                  borderRadius: '8px',
+                                  padding: '10px 12px',
+                                  maxHeight: '180px',
+                                  overflowY: 'auto',
+                                  fontSize: '0.75rem',
+                                  color: 'var(--text-primary)'
+                                }}>
+                                  {translatedText}
+                                </div>
+                              </div>
+                            )}
+
+                            <div style={{ borderTop: '1px solid var(--border-color)', paddingTop: '16px', marginTop: '4px' }}>
+                              <button className="btn btn-outline" style={{ width: '100%', justifyContent: 'center' }} onClick={resetWorkspace}>
+                                Process New Task
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          /* Idle inputs and options settings */
+                          <>
 
                                 {/* Settings: WATERMARK */}
                                 {currentView === 'tool-watermark' && (
@@ -1630,235 +1722,6 @@ export default function PDFMasterDashboard() {
 
                       <div className="action-panel-footer" style={{ marginTop: '24px' }}>
                         <button className="btn btn-outline" onClick={resetWorkspace}>Process New File</button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* SUCCESS OPERATION OVERLAY CARD */}
-                  {successResult && (
-                    <div className="success-card-overlay">
-                      <div className="success-icon-badge"><Check size={32} /></div>
-                      <div>
-                        <h2 style={{ fontFamily: 'Outfit', fontWeight: 700, marginBottom: '6px' }}>Task Success!</h2>
-                        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Your action has been processed securely and saved inside local storage.</p>
-                      </div>
-
-                      {/* Interactive PDF Page Preview Canvas Card */}
-                      {successPreviewUrl && (
-                        <div style={{
-                          margin: '16px 0',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          gap: '8px',
-                          width: '100%'
-                        }}>
-                          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                            {successResult.isBatch ? 'Preview of First Compressed PDF' : 'Compressed PDF Preview'}
-                          </span>
-                          <div style={{
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '8px',
-                            boxShadow: '0 8px 30px rgba(0, 0, 0, 0.4)',
-                            overflow: 'hidden',
-                            backgroundColor: '#ffffff',
-                            padding: '4px',
-                            width: '160px',
-                            height: '210px',
-                            display: 'flex',
-                            justifyContent: 'center',
-                            alignItems: 'center',
-                            transition: 'all 0.3s ease'
-                          }} className="success-pdf-preview-frame">
-                            <img 
-                              src={successPreviewUrl} 
-                              alt="PDF First Page Preview" 
-                              style={{ 
-                                width: '100%', 
-                                height: '100%', 
-                                objectFit: 'contain',
-                                borderRadius: '4px'
-                              }} 
-                            />
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Compression stats */}
-                      {currentView === 'tool-compress' && (
-                        <div style={{ display: 'flex', gap: '24px', margin: '12px 0' }}>
-                          <div style={{ textAlign: 'center' }}>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>ORIGINAL</span>
-                            <span style={{ fontWeight: 600 }}>{(successResult.originalSize / 1024).toFixed(1)} KB</span>
-                          </div>
-                          <div style={{ textAlign: 'center' }}>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>OPTIMIZED</span>
-                            <span style={{ fontWeight: 600, color: 'var(--color-ai)' }}>{(successResult.compressedSize / 1024).toFixed(1)} KB</span>
-                          </div>
-                          <div style={{ textAlign: 'center' }}>
-                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>REDUCED</span>
-                            <span style={{ fontWeight: 600, color: 'var(--color-ai)' }}>{successResult.compressionRatio}%</span>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Batch files list */}
-                      {currentView === 'tool-compress' && successResult.isBatch && successResult.files && (
-                        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '10px', margin: '16px 0', maxHeight: '200px', overflowY: 'auto' }}>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase', textAlign: 'left', display: 'block', marginBottom: '4px' }}>
-                            Compressed Files in Batch
-                          </span>
-                          {successResult.files.map((fl, index) => (
-                            <div key={index} style={{ 
-                              display: 'flex', 
-                              justifyContent: 'space-between', 
-                              alignItems: 'center', 
-                              backgroundColor: 'rgba(255,255,255,0.02)', 
-                              padding: '10px 14px', 
-                              borderRadius: '8px', 
-                              border: '1px solid var(--border-color)',
-                              fontSize: '0.8rem'
-                            }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left' }}>
-                                <span style={{ fontWeight: 600, maxWidth: '280px', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                                  {fl.originalName}
-                                </span>
-                                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                                  {(fl.originalSize / 1024).toFixed(1)} KB → <span style={{ color: 'var(--primary)', fontWeight: 600 }}>{(fl.compressedSize / 1024).toFixed(1)} KB</span> ({fl.compressionRatio}% smaller)
-                                </span>
-                              </div>
-                              <a 
-                                href={`http://localhost:3001${fl.downloadUrl}`} 
-                                download={fl.originalName}
-                                className="btn btn-outline" 
-                                style={{ padding: '6px 12px', fontSize: '0.75rem' }}
-                              >
-                                <Download size={12} />
-                                <span>Download</span>
-                              </a>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Display individual split files links if split */}
-                      {currentView === 'tool-split' && successResult.files && (
-                        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '10px', margin: '12px 0', maxHeight: '180px', overflowY: 'auto' }}>
-                          {successResult.files.map((fl, index) => (
-                            <div key={index} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.02)', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 600, maxWidth: '280px', textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                                {fl.filename}
-                              </span>
-                              <a 
-                                href={`http://localhost:3001${fl.downloadUrl}`} 
-                                target="_blank" 
-                                rel="noreferrer"
-                                className="btn btn-outline" 
-                                style={{ padding: '6px 12px', fontSize: '0.75rem' }}
-                              >
-                                <Download size={12} />
-                                <span>Download</span>
-                              </a>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Show extracted OCR / PDF Text content */}
-                      {(currentView === 'tool-ocr' || currentView === 'tool-extract' || currentView === 'tool-summarize') && ocrText && (
-                        <div style={{ width: '100%', textAlign: 'left', marginTop: '10px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>EXTRACTED ASCII DATA</span>
-                            <button className="btn btn-outline" style={{ padding: '6px 12px', fontSize: '0.75rem' }} onClick={() => copyToClipboard(ocrText)}>
-                              <Copy size={12} />
-                              <span>Copy Data</span>
-                            </button>
-                          </div>
-                          <div style={{
-                            backgroundColor: 'rgba(0,0,0,0.2)',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '10px',
-                            padding: '16px',
-                            maxHeight: '260px',
-                            overflowY: 'auto',
-                            fontFamily: 'monospace',
-                            fontSize: '0.8rem',
-                            whiteSpace: 'pre-wrap',
-                            lineHeight: 1.5,
-                            color: 'var(--text-secondary)'
-                          }}>
-                            {ocrText}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Translation text container */}
-                      {currentView === 'tool-translate' && translatedText && (
-                        <div style={{ width: '100%', textAlign: 'left', marginTop: '10px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>{targetLang.toUpperCase()} TRANSLATED VIEW</span>
-                            <button className="btn btn-outline" style={{ padding: '6px 12px', fontSize: '0.75rem' }} onClick={() => copyToClipboard(translatedText)}>
-                              <Copy size={12} />
-                              <span>Copy Translation</span>
-                            </button>
-                          </div>
-                          <div style={{
-                            backgroundColor: 'rgba(0,0,0,0.2)',
-                            border: '1px solid var(--border-color)',
-                            borderRadius: '10px',
-                            padding: '16px',
-                            maxHeight: '260px',
-                            overflowY: 'auto',
-                            fontSize: '0.85rem',
-                            lineHeight: 1.5,
-                            color: 'var(--text-primary)'
-                          }}>
-                            {translatedText}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Display Compare PDF Results side by side */}
-                      {currentView === 'tool-compare' && compareResult && (
-                        <div style={{ width: '100%', textAlign: 'left', marginTop: '10px' }}>
-                          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'block', marginBottom: '8px' }}>
-                            SIDE-BY-SIDE VARIANCES
-                          </span>
-                          <div className="compare-container">
-                            <div className="compare-pane">
-                              <h5 style={{ fontSize: '0.8rem', marginBottom: '10px', color: 'var(--text-muted)' }}>Original: {compareResult.file1Name}</h5>
-                              {compareResult.diff.map((line, idx) => (
-                                <div key={idx} className={`diff-line ${line.type === 'removed' ? 'removed' : 'unchanged'}`}>
-                                  {line.type !== 'added' ? `${line.leftLine || ''} | ${line.content}` : ''}
-                                </div>
-                              ))}
-                            </div>
-
-                            <div className="compare-pane">
-                              <h5 style={{ fontSize: '0.8rem', marginBottom: '10px', color: 'var(--text-muted)' }}>Revised: {compareResult.file2Name}</h5>
-                              {compareResult.diff.map((line, idx) => (
-                                <div key={idx} className={`diff-line ${line.type === 'added' ? 'added' : 'unchanged'}`}>
-                                  {line.type !== 'removed' ? `${line.rightLine || ''} | ${line.content}` : ''}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
-                        <button className="btn btn-outline" onClick={resetWorkspace}>Process New Job</button>
-                        {successResult.downloadUrl && (
-                          <a 
-                            href={`http://localhost:3001${successResult.downloadUrl}`} 
-                            target="_blank" 
-                            rel="noreferrer"
-                            className="btn btn-primary"
-                          >
-                            <Download size={16} />
-                            <span>Download Final File</span>
-                          </a>
-                        )}
                       </div>
                     </div>
                   )}
