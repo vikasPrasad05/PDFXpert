@@ -37,6 +37,7 @@ export default function PDFMasterDashboard() {
   const [compressMode, setCompressMode] = useState('all'); // 'all' | 'individual'
   const [activeIndividualIndex, setActiveIndividualIndex] = useState(0);
   const [individualRatios, setIndividualRatios] = useState({});
+  const [successPreviewUrl, setSuccessPreviewUrl] = useState(null);
 
   // History List
   const [historyItems, setHistoryItems] = useState([]);
@@ -195,6 +196,44 @@ export default function PDFMasterDashboard() {
       }
     }
   }, [disabledTools, currentView]);
+
+  // Dynamically render first-page canvas preview for success compressed files
+  useEffect(() => {
+    if (successResult && currentView === 'tool-compress' && window.pdfjsLib) {
+      const renderPreview = async () => {
+        try {
+          const previewPath = successResult.isBatch 
+            ? successResult.files[0]?.downloadUrl 
+            : successResult.downloadUrl;
+
+          if (!previewPath) return;
+
+          const fileUrl = `http://localhost:3001${previewPath}`;
+          const response = await fetch(fileUrl);
+          const arrayBuffer = await response.arrayBuffer();
+
+          const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+          if (pdf.numPages > 0) {
+            const page = await pdf.getPage(1);
+            const viewport = page.getViewport({ scale: 1.0 });
+
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+
+            await page.render({ canvasContext: context, viewport }).promise;
+            setSuccessPreviewUrl(canvas.toDataURL());
+          }
+        } catch (e) {
+          console.error("Failed to render success preview:", e);
+        }
+      };
+      renderPreview();
+    } else {
+      setSuccessPreviewUrl(null);
+    }
+  }, [successResult, currentView]);
 
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
@@ -1189,7 +1228,14 @@ export default function PDFMasterDashboard() {
                                 )}
                               </div>
 
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                              <div style={{ 
+                                display: 'flex', 
+                                flexDirection: 'column', 
+                                gap: '10px', 
+                                maxHeight: '380px', 
+                                overflowY: 'auto', 
+                                paddingRight: '4px' 
+                              }}>
                                 {selectedFiles.map((file, idx) => {
                                   const isActive = compressMode === 'individual' && activeIndividualIndex === idx;
                                   return (
@@ -1596,6 +1642,47 @@ export default function PDFMasterDashboard() {
                         <h2 style={{ fontFamily: 'Outfit', fontWeight: 700, marginBottom: '6px' }}>Task Success!</h2>
                         <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Your action has been processed securely and saved inside local storage.</p>
                       </div>
+
+                      {/* Interactive PDF Page Preview Canvas Card */}
+                      {successPreviewUrl && (
+                        <div style={{
+                          margin: '16px 0',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '8px',
+                          width: '100%'
+                        }}>
+                          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                            {successResult.isBatch ? 'Preview of First Compressed PDF' : 'Compressed PDF Preview'}
+                          </span>
+                          <div style={{
+                            border: '1px solid var(--border-color)',
+                            borderRadius: '8px',
+                            boxShadow: '0 8px 30px rgba(0, 0, 0, 0.4)',
+                            overflow: 'hidden',
+                            backgroundColor: '#ffffff',
+                            padding: '4px',
+                            width: '160px',
+                            height: '210px',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            transition: 'all 0.3s ease'
+                          }} className="success-pdf-preview-frame">
+                            <img 
+                              src={successPreviewUrl} 
+                              alt="PDF First Page Preview" 
+                              style={{ 
+                                width: '100%', 
+                                height: '100%', 
+                                objectFit: 'contain',
+                                borderRadius: '4px'
+                              }} 
+                            />
+                          </div>
+                        </div>
+                      )}
 
                       {/* Compression stats */}
                       {currentView === 'tool-compress' && (
