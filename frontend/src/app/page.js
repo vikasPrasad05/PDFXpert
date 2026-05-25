@@ -1453,7 +1453,7 @@ export default function PDFMasterDashboard() {
           backgroundColor: 'rgba(0, 0, 0, 0.65)',
           display: 'flex',
           alignItems: 'center',
-          justify-content: center,
+          justifyContent: 'center',
           zIndex: 1000
         }}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{
