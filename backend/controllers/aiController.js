@@ -2,6 +2,86 @@ import fs from 'fs';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { extractTextFromPdf } from '../utils/helpers.js';
 
+export async function extractPdfText(req, res) {
+  try {
+    const file = req.file;
+    const { mode = 'raw', extractEmails = 'false', extractPhones = 'false', extractLinks = 'false', apiKey } = req.body;
+
+    if (!file) {
+      return res.status(400).json({ error: 'Please upload a PDF file.' });
+    }
+
+    const { text, pages } = await extractTextFromPdf(file.path);
+    let finalOutput = text;
+
+    if (mode === 'entities' || extractEmails === 'true' || extractPhones === 'true' || extractLinks === 'true') {
+      const entities = {};
+      if (extractEmails === 'true') {
+        const emailRegex = /([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9_-]+)/gi;
+        const matches = text.match(emailRegex);
+        entities.emails = matches ? [...new Set(matches)] : [];
+      }
+      if (extractPhones === 'true') {
+        // basic regex for phones (various formats)
+        const phoneRegex = /(?:(?:\+?([1-9]|[0-9][0-9]|[0-9][0-9][0-9])\s*(?:[.-]\s*)?)?(?:\(\s*([2-9]1[02-9]|[2-9][02-8]1|[2-9][02-8][02-9])\s*\)|([0-9][1-9]|[0-9]1[02-9]|[2-9][02-8]1|[2-9][02-8][02-9]))\s*(?:[.-]\s*)?)?([2-9]1[02-9]|[2-9][02-9]1|[2-9][02-9]{2})\s*(?:[.-]\s*)?([0-9]{4})(?:\s*(?:#|x\.?|ext\.?|extension)\s*(\d+))?/g;
+        const matches = text.match(phoneRegex);
+        entities.phones = matches ? [...new Set(matches)] : [];
+      }
+      if (extractLinks === 'true') {
+        const linkRegex = /(https?:\/\/[^\s]+)/g;
+        const matches = text.match(linkRegex);
+        entities.links = matches ? [...new Set(matches)] : [];
+      }
+      
+      let structuredText = '=== Extracted Entities ===\n\n';
+      if (entities.emails && entities.emails.length > 0) {
+        structuredText += 'Emails:\n- ' + entities.emails.join('\n- ') + '\n\n';
+      }
+      if (entities.phones && entities.phones.length > 0) {
+        structuredText += 'Phones:\n- ' + entities.phones.join('\n- ') + '\n\n';
+      }
+      if (entities.links && entities.links.length > 0) {
+        structuredText += 'Links:\n- ' + entities.links.join('\n- ') + '\n\n';
+      }
+      if (Object.keys(entities).length === 0 || (entities.emails?.length === 0 && entities.phones?.length === 0 && entities.links?.length === 0)) {
+        structuredText += 'No requested entities found in the document.\n';
+      }
+      
+      finalOutput = structuredText + '\n=== Original Text Preview ===\n' + text.substring(0, 1000) + '...';
+      
+    } else if (mode === 'ai_clean') {
+      const key = apiKey || req.headers['x-gemini-api-key'];
+      if (!key) {
+        finalOutput = "[DEMO MODE: AI Clean up requires Gemini API Key]\n\n" + text;
+      } else {
+        const ai = new GoogleGenerativeAI(key);
+        const model = ai.getGenerativeModel({ model: 'gemini-1.5-flash' });
+        const prompt = `You are a text cleanup assistant. The following text is extracted from a PDF and may contain broken words, weird line breaks, headers/footers in the middle of sentences, and messy formatting.
+        Please clean up the text, fix the hyphenation, remove repeating headers/footers, and format it into proper readable paragraphs. Do not summarize or change the meaning, just format and clean up the original text.
+        
+        Text to clean:
+        ---
+        ${text.substring(0, 50000)}
+        ---`;
+        const result = await model.generateContent(prompt);
+        finalOutput = result.response.text();
+      }
+    }
+
+    res.json({
+      success: true,
+      pdfText: finalOutput,
+      pages,
+      demoMode: mode === 'ai_clean' && !apiKey && !req.headers['x-gemini-api-key']
+    });
+
+  } catch (error) {
+    console.error('Extract PDF Text error:', error);
+    res.status(500).json({ error: 'Failed to extract PDF text: ' + error.message });
+  }
+}
+
+
 /**
  * AI Chat with PDF content
  */
@@ -153,7 +233,7 @@ export async function summarizePdf(req, res) {
 export async function translatePdf(req, res) {
   try {
     const file = req.file;
-    const { targetLanguage, apiKey } = req.body;
+    const { targetLanguage, tone = 'Formal', useOcr = 'false', apiKey } = req.body;
 
     if (!file) {
       return res.status(400).json({ error: 'Please upload a PDF file.' });
@@ -170,7 +250,7 @@ export async function translatePdf(req, res) {
       // Demo mode fallback
       return res.json({
         success: true,
-        translatedText: `[DEMO TRANSLATION TO ${targetLanguage.toUpperCase()}]\n\nHere is a simulated translation of the document pages into ${targetLanguage}.\n\nOriginal Preview:\n${text.substring(0, 400)}...\n\n(To retrieve a full high-fidelity translation using Google Gemini, please enter your Gemini API Key in Settings.)`,
+        translatedText: `[DEMO TRANSLATION TO ${targetLanguage.toUpperCase()}]\n\nHere is a simulated ${tone.toLowerCase()} translation of the document pages into ${targetLanguage}.\n(Deep Scan OCR: ${useOcr === 'true' ? 'Enabled' : 'Disabled'})\n\nOriginal Preview:\n${text.substring(0, 400)}...\n\n(To retrieve a full high-fidelity translation using Google Gemini, please enter your Gemini API Key in Settings.)`,
         demoMode: true
       });
     }
@@ -178,7 +258,15 @@ export async function translatePdf(req, res) {
     const ai = new GoogleGenerativeAI(key);
     const model = ai.getGenerativeModel({ model: 'gemini-1.5-flash' });
 
-    const prompt = `Translate the following text extracted from a PDF document into high-quality, natural ${targetLanguage}. Keep the original formatting, spacing, headers, and structure as close as possible. Do not add commentaries.
+    let styleInstruction = 'Keep it natural and appropriate for the context.';
+    if (tone === 'Formal') styleInstruction = 'Use a highly formal, professional, and business-appropriate tone.';
+    if (tone === 'Casual') styleInstruction = 'Use a casual, friendly, and conversational tone.';
+    if (tone === 'Academic') styleInstruction = 'Use an academic, scholarly, and highly precise tone suitable for research.';
+    if (tone === 'Simplified') styleInstruction = 'Explain and translate complex terms into simplified, easy-to-understand language suitable for a general audience.';
+
+    const prompt = `Translate the following text extracted from a PDF document into high-quality, natural ${targetLanguage}. 
+    Style/Tone Instruction: ${styleInstruction}
+    Keep the original formatting, spacing, headers, and structure as close as possible. Do not add commentaries.
     
     Text:
     ---

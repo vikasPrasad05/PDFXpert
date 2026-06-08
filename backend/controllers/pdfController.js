@@ -3,6 +3,7 @@ import path from 'path';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import { PDFDocument, rgb, degrees, StandardFonts } from 'pdf-lib';
+import AdmZip from 'adm-zip';
 
 const execPromise = promisify(exec);
 
@@ -28,12 +29,10 @@ export async function mergePdfs(req, res) {
       return res.status(400).json({ error: 'Please upload at least 2 PDF files to merge.' });
     }
 
-    // Sort files by original order from request
-    const sortedFiles = files.sort((a, b) => a.originalname.localeCompare(b.originalname));
-
+    // Process files in the exact order they were sent in the FormData
     const mergedPdf = await PDFDocument.create();
 
-    for (const file of sortedFiles) {
+    for (const file of files) {
       const pdfBytes = fs.readFileSync(file.path);
       const pdfDoc = await PDFDocument.load(pdfBytes);
       const copiedPages = await mergedPdf.copyPages(pdfDoc, pdfDoc.getPageIndices());
@@ -102,49 +101,112 @@ export async function splitPdf(req, res) {
         return res.status(400).json({ error: 'Custom page ranges must be specified.' });
       }
 
+      const { mergeExtracted } = req.body;
       const ranges = customRanges.split(',').map(r => r.trim());
       
-      for (const range of ranges) {
-        let pagesToCopy = [];
-        if (range.includes('-')) {
-          const [start, end] = range.split('-').map(Number);
-          if (start > 0 && end <= totalPages && start <= end) {
-            for (let p = start - 1; p < end; p++) {
-              pagesToCopy.push(p);
+      if (mergeExtracted === 'true') {
+        let allPagesToCopy = [];
+        for (const range of ranges) {
+          if (range.includes('-')) {
+            const [start, end] = range.split('-').map(Number);
+            if (start > 0 && end <= totalPages && start <= end) {
+              for (let p = start - 1; p < end; p++) {
+                allPagesToCopy.push(p);
+              }
             }
-          }
-        } else {
-          const pageNum = Number(range);
-          if (pageNum > 0 && pageNum <= totalPages) {
-            pagesToCopy.push(pageNum - 1);
+          } else {
+            const pageNum = Number(range);
+            if (pageNum > 0 && pageNum <= totalPages) {
+              allPagesToCopy.push(pageNum - 1);
+            }
           }
         }
 
-        if (pagesToCopy.length > 0) {
+        if (allPagesToCopy.length > 0) {
+          // Remove duplicates and sort to ensure valid PDF structure
+          allPagesToCopy = [...new Set(allPagesToCopy)].sort((a, b) => a - b);
           const splitDoc = await PDFDocument.create();
-          const copiedPages = await splitDoc.copyPages(mainPdfDoc, pagesToCopy);
+          const copiedPages = await splitDoc.copyPages(mainPdfDoc, allPagesToCopy);
           copiedPages.forEach((page) => splitDoc.addPage(page));
 
           const splitBytes = await splitDoc.save();
-          const label = range.replace('-', '_');
-          const filename = `split_range_${label}_${runId}.pdf`;
+          const filename = `extracted_merged_${runId}.pdf`;
           const outputPath = path.join(OUTPUTS_DIR, filename);
           fs.writeFileSync(outputPath, splitBytes);
 
           results.push({
-            range,
+            range: 'Merged Extract',
             filename,
             downloadUrl: `/uploads/outputs/${filename}`,
             size: splitBytes.length
           });
         }
+      } else {
+        for (const range of ranges) {
+          let pagesToCopy = [];
+          if (range.includes('-')) {
+            const [start, end] = range.split('-').map(Number);
+            if (start > 0 && end <= totalPages && start <= end) {
+              for (let p = start - 1; p < end; p++) {
+                pagesToCopy.push(p);
+              }
+            }
+          } else {
+            const pageNum = Number(range);
+            if (pageNum > 0 && pageNum <= totalPages) {
+              pagesToCopy.push(pageNum - 1);
+            }
+          }
+
+          if (pagesToCopy.length > 0) {
+            const splitDoc = await PDFDocument.create();
+            const copiedPages = await splitDoc.copyPages(mainPdfDoc, pagesToCopy);
+            copiedPages.forEach((page) => splitDoc.addPage(page));
+
+            const splitBytes = await splitDoc.save();
+            const label = range.replace('-', '_');
+            const filename = `split_range_${label}_${runId}.pdf`;
+            const outputPath = path.join(OUTPUTS_DIR, filename);
+            fs.writeFileSync(outputPath, splitBytes);
+
+            results.push({
+              range,
+              filename,
+              downloadUrl: `/uploads/outputs/${filename}`,
+              size: splitBytes.length
+            });
+          }
+        }
       }
     }
 
-    res.json({
+    let finalResponse = {
       success: true,
       files: results
-    });
+    };
+
+    if (results.length > 1) {
+      const zip = new AdmZip();
+      results.forEach(fileData => {
+        const filePath = path.join(OUTPUTS_DIR, fileData.filename);
+        zip.addLocalFile(filePath);
+      });
+      const zipFilename = `split_archive_${runId}.zip`;
+      const zipOutputPath = path.join(OUTPUTS_DIR, zipFilename);
+      zip.writeZip(zipOutputPath);
+
+      finalResponse = {
+        success: true,
+        files: results,
+        isBatch: true,
+        downloadUrl: `/uploads/outputs/${zipFilename}`,
+        filename: zipFilename
+      };
+    } else if (results.length === 1) {
+      finalResponse.downloadUrl = results[0].downloadUrl;
+    }
+
+    res.json(finalResponse);
   } catch (error) {
     console.error('Split PDF error:', error);
     res.status(500).json({ error: 'Failed to split PDF file: ' + error.message });
@@ -279,47 +341,125 @@ export async function compressPdf(req, res) {
 
 
 /**
- * Add text watermark to PDF
+ * Add text or image watermark to PDF
  */
 export async function watermarkPdf(req, res) {
   try {
-    const file = req.file;
+    const files = req.files || [];
+    const pdfFile = files.find(f => f.mimetype === 'application/pdf' || f.originalname.endsWith('.pdf'));
+    const imageFile = files.find(f => f.mimetype.startsWith('image/'));
+
     const { 
+      watermarkType = 'text',
       watermarkText = 'CONFIDENTIAL',
       color = '#FF0000',
       fontSize = '45',
       opacity = '0.3',
-      rotation = '-45'
+      rotation = '-45',
+      position = 'center',
+      fontFamily = 'HelveticaBold',
+      pageRange = 'all'
     } = req.body;
 
-    if (!file) {
+    if (!pdfFile) {
       return res.status(400).json({ error: 'Please upload a PDF file to watermark.' });
     }
+    if (watermarkType === 'image' && !imageFile) {
+      return res.status(400).json({ error: 'Please upload an image file for the watermark.' });
+    }
 
-    const pdfBytes = fs.readFileSync(file.path);
+    const pdfBytes = fs.readFileSync(pdfFile.path);
     const pdfDoc = await PDFDocument.load(pdfBytes);
     const pages = pdfDoc.getPages();
     
-    // Load standard Helvetica Bold font
-    const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-    const parsedFontSize = parseFloat(fontSize);
     const parsedOpacity = parseFloat(opacity);
     const parsedRotation = parseFloat(rotation);
-    const normalizedColor = hexToRgb(color);
 
-    for (const page of pages) {
+    let font;
+    let normalizedColor;
+    let parsedFontSize;
+    let embeddedImage;
+    let imageDims;
+
+    if (watermarkType === 'text') {
+      let fontRef = StandardFonts.HelveticaBold;
+      if (fontFamily === 'Helvetica') fontRef = StandardFonts.Helvetica;
+      if (fontFamily === 'Courier') fontRef = StandardFonts.Courier;
+      if (fontFamily === 'TimesRoman') fontRef = StandardFonts.TimesRoman;
+      if (fontFamily === 'CourierBold') fontRef = StandardFonts.CourierBold;
+      
+      font = await pdfDoc.embedFont(fontRef);
+      parsedFontSize = parseFloat(fontSize);
+      normalizedColor = hexToRgb(color);
+    } else {
+      const imgBytes = fs.readFileSync(imageFile.path);
+      if (imageFile.mimetype === 'image/png') {
+        embeddedImage = await pdfDoc.embedPng(imgBytes);
+      } else {
+        embeddedImage = await pdfDoc.embedJpg(imgBytes);
+      }
+      imageDims = embeddedImage.scale(parseFloat(fontSize) / 100.0); // using fontSize as scale percentage for images
+    }
+
+    const drawWatermark = (page, x, y) => {
+      if (watermarkType === 'text') {
+        const lines = watermarkText.split('\n');
+        let currentY = y + ((lines.length - 1) * parsedFontSize) / 2;
+        for (const line of lines) {
+          const textWidth = font.widthOfTextAtSize(line, parsedFontSize);
+          page.drawText(line, {
+            x: x - (textWidth / 2),
+            y: currentY,
+            size: parsedFontSize,
+            font: font,
+            color: normalizedColor,
+            opacity: parsedOpacity,
+            rotate: degrees(parsedRotation),
+          });
+          currentY -= parsedFontSize * 1.2;
+        }
+      } else {
+        // Draw image
+        page.drawImage(embeddedImage, {
+          x: x - (imageDims.width / 2),
+          y: y - (imageDims.height / 2),
+          width: imageDims.width,
+          height: imageDims.height,
+          opacity: parsedOpacity,
+          rotate: degrees(parsedRotation),
+        });
+      }
+    };
+
+    for (let i = 0; i < pages.length; i++) {
+      const pageNum = i + 1;
+      if (pageRange === 'first' && pageNum !== 1) continue;
+      if (pageRange === 'odd' && pageNum % 2 === 0) continue;
+      if (pageRange === 'even' && pageNum % 2 !== 0) continue;
+
+      const page = pages[i];
       const { width, height } = page.getSize();
       
-      // Draw watermark centered on the page
-      page.drawText(watermarkText, {
-        x: width / 2 - (watermarkText.length * parsedFontSize * 0.25),
-        y: height / 2,
-        size: parsedFontSize,
-        font: font,
-        color: normalizedColor,
-        opacity: parsedOpacity,
-        rotate: degrees(parsedRotation),
-      });
+      if (position === 'tile') {
+        // Draw mosaic
+        const stepX = width / 3;
+        const stepY = height / 3;
+        for (let tx = stepX / 2; tx < width; tx += stepX) {
+          for (let ty = stepY / 2; ty < height; ty += stepY) {
+            drawWatermark(page, tx, ty);
+          }
+        }
+      } else {
+        let x = width / 2;
+        let y = height / 2;
+        
+        if (position === 'top-left') { x = width * 0.25; y = height * 0.75; }
+        if (position === 'top-right') { x = width * 0.75; y = height * 0.75; }
+        if (position === 'bottom-left') { x = width * 0.25; y = height * 0.25; }
+        if (position === 'bottom-right') { x = width * 0.75; y = height * 0.25; }
+
+        drawWatermark(page, x, y);
+      }
     }
 
     const watermarkedPdfBytes = await pdfDoc.save();
@@ -340,11 +480,18 @@ export async function watermarkPdf(req, res) {
 }
 
 /**
- * Compile images into a single PDF
+ * Compile images into a single PDF with formatting options
  */
 export async function imagesToPdf(req, res) {
   try {
     const files = req.files;
+    const { 
+      pageSize = 'auto', 
+      pageOrientation = 'portrait', 
+      marginSize = 'none', 
+      imageFit = 'contain' 
+    } = req.body;
+
     if (!files || files.length === 0) {
       return res.status(400).json({ error: 'Please upload at least one image file.' });
     }
@@ -356,30 +503,72 @@ export async function imagesToPdf(req, res) {
       const imageBytes = fs.readFileSync(file.path);
       let embeddedImage;
 
-      // Embed JPEG or PNG depending on the mimetype
       if (file.mimetype === 'image/png') {
         embeddedImage = await pdfDoc.embedPng(imageBytes);
       } else if (file.mimetype === 'image/jpeg' || file.mimetype === 'image/jpg') {
         embeddedImage = await pdfDoc.embedJpg(imageBytes);
       } else {
-        // Fallback for other formats, try embedding as Jpg or throw error
         try {
           embeddedImage = await pdfDoc.embedJpg(imageBytes);
         } catch {
-          continue; // Skip unsupported image type
+          continue;
         }
       }
 
-      // Get image dimensions
-      const { width, height } = embeddedImage.scale(1);
+      const imgDims = embeddedImage.scale(1);
+      let pageWidth, pageHeight;
+      let margin = 0;
 
-      // Add a page matching the image dimensions
-      const page = pdfDoc.addPage([width, height]);
+      if (marginSize === 'small') margin = 20;
+      if (marginSize === 'large') margin = 50;
+
+      if (pageSize === 'a4') {
+        pageWidth = 595.28;
+        pageHeight = 841.89;
+      } else if (pageSize === 'letter') {
+        pageWidth = 612.00;
+        pageHeight = 792.00;
+      } else { // auto
+        pageWidth = imgDims.width + (margin * 2);
+        pageHeight = imgDims.height + (margin * 2);
+      }
+
+      if (pageSize !== 'auto' && pageOrientation === 'landscape') {
+        // Swap width and height for landscape
+        [pageWidth, pageHeight] = [pageHeight, pageWidth];
+      }
+
+      const page = pdfDoc.addPage([pageWidth, pageHeight]);
+      
+      const availableWidth = pageWidth - (margin * 2);
+      const availableHeight = pageHeight - (margin * 2);
+
+      let finalWidth = imgDims.width;
+      let finalHeight = imgDims.height;
+      
+      if (pageSize !== 'auto') {
+        const widthRatio = availableWidth / imgDims.width;
+        const heightRatio = availableHeight / imgDims.height;
+        
+        let scaleRatio = 1;
+        if (imageFit === 'contain') {
+          scaleRatio = Math.min(widthRatio, heightRatio);
+        } else if (imageFit === 'cover') {
+          scaleRatio = Math.max(widthRatio, heightRatio);
+        }
+        
+        finalWidth = imgDims.width * scaleRatio;
+        finalHeight = imgDims.height * scaleRatio;
+      }
+
+      const x = margin + (availableWidth - finalWidth) / 2;
+      const y = margin + (availableHeight - finalHeight) / 2;
+
       page.drawImage(embeddedImage, {
-        x: 0,
-        y: 0,
-        width: width,
-        height: height
+        x: x,
+        y: y,
+        width: finalWidth,
+        height: finalHeight
       });
     }
 
@@ -397,5 +586,282 @@ export async function imagesToPdf(req, res) {
   } catch (error) {
     console.error('Images to PDF error:', error);
     res.status(500).json({ error: 'Failed to convert images to PDF: ' + error.message });
+  }
+}
+
+/**
+ * Rotate PDF pages
+ */
+export async function rotatePdf(req, res) {
+  try {
+    const file = req.file;
+    const { rotateMode = 'global', rotationAngle = '90', pageRange = 'all', customRanges = '', individualRotations = '{}' } = req.body;
+
+    if (!file) {
+      return res.status(400).json({ error: 'Please upload a PDF file to rotate.' });
+    }
+
+    const pdfBytes = fs.readFileSync(file.path);
+    const pdfDoc = await PDFDocument.load(pdfBytes);
+    const pages = pdfDoc.getPages();
+    const totalPages = pages.length;
+    
+    if (rotateMode === 'visual') {
+      const parsedRotations = JSON.parse(individualRotations);
+      for (let i = 0; i < pages.length; i++) {
+        const pageNum = String(i + 1);
+        if (parsedRotations[pageNum]) {
+          const currentRotation = pages[i].getRotation().angle;
+          pages[i].setRotation(degrees(currentRotation + parsedRotations[pageNum]));
+        }
+      }
+    } else {
+      const angle = parseInt(rotationAngle, 10);
+      let pagesToRotate = new Set();
+      
+      if (pageRange === 'all') {
+        for (let i = 1; i <= totalPages; i++) pagesToRotate.add(i);
+      } else if (pageRange === 'even') {
+        for (let i = 2; i <= totalPages; i += 2) pagesToRotate.add(i);
+      } else if (pageRange === 'odd') {
+        for (let i = 1; i <= totalPages; i += 2) pagesToRotate.add(i);
+      } else if (pageRange === 'custom' && customRanges) {
+        const ranges = customRanges.split(',').map(r => r.trim());
+        for (const range of ranges) {
+          if (range.includes('-')) {
+            const [start, end] = range.split('-').map(Number);
+            if (start > 0 && end <= totalPages && start <= end) {
+              for (let p = start; p <= end; p++) pagesToRotate.add(p);
+            }
+          } else {
+            const pageNum = Number(range);
+            if (pageNum > 0 && pageNum <= totalPages) {
+              pagesToRotate.add(pageNum);
+            }
+          }
+        }
+      }
+
+      for (let i = 0; i < pages.length; i++) {
+        const pageNum = i + 1;
+        if (pagesToRotate.has(pageNum)) {
+          const currentRotation = pages[i].getRotation().angle;
+          pages[i].setRotation(degrees(currentRotation + angle));
+        }
+      }
+    }
+
+    const rotatedPdfBytes = await pdfDoc.save();
+    const outputFilename = `rotated_${Date.now()}.pdf`;
+    const outputPath = path.join(OUTPUTS_DIR, outputFilename);
+    fs.writeFileSync(outputPath, rotatedPdfBytes);
+
+    res.json({
+      success: true,
+      filename: outputFilename,
+      downloadUrl: `/uploads/outputs/${outputFilename}`,
+      size: rotatedPdfBytes.length
+    });
+  } catch (error) {
+    console.error('Rotate PDF error:', error);
+    res.status(500).json({ error: 'Failed to rotate PDF file: ' + error.message });
+  }
+}
+
+/**
+ * Add Page Numbers to PDF
+ */
+export async function addPageNumbers(req, res) {
+  try {
+    const file = req.file;
+    const { 
+      position = 'bottom-center', 
+      startNumber = '1',
+      format = 'number',
+      font = 'Helvetica',
+      fontSize = '12',
+      color = '#000000',
+      pageRange = 'all',
+      customRange = '',
+      margin = '30'
+    } = req.body;
+
+    if (!file) {
+      return res.status(400).json({ error: 'Please upload a PDF file.' });
+    }
+
+    const pdfBytes = fs.readFileSync(file.path);
+    const pdfDoc = await PDFDocument.load(pdfBytes);
+    const pages = pdfDoc.getPages();
+    const totalPages = pages.length;
+    
+    let selectedFont;
+    if (font === 'TimesRoman') selectedFont = await pdfDoc.embedFont(StandardFonts.TimesRoman);
+    else if (font === 'Courier') selectedFont = await pdfDoc.embedFont(StandardFonts.Courier);
+    else selectedFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
+    const fSize = parseInt(fontSize, 10) || 12;
+    const mSize = parseInt(margin, 10) || 30;
+
+    // Parse color hex to rgb
+    const hexToRgb = (hex) => {
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      return result ? {
+        r: parseInt(result[1], 16) / 255,
+        g: parseInt(result[2], 16) / 255,
+        b: parseInt(result[3], 16) / 255
+      } : { r: 0, g: 0, b: 0 };
+    };
+    const cRgb = hexToRgb(color);
+    const fontColor = rgb(cRgb.r, cRgb.g, cRgb.b);
+    
+    let currentNumber = parseInt(startNumber, 10);
+    if (isNaN(currentNumber)) currentNumber = 1;
+
+    // Parse custom range
+    const pagesToNumber = new Set();
+    if (pageRange === 'custom' && customRange.trim()) {
+      const ranges = customRange.split(',').map(r => r.trim());
+      for (const range of ranges) {
+        if (range.includes('-')) {
+          const [start, end] = range.split('-').map(Number);
+          if (start > 0 && end <= totalPages && start <= end) {
+            for (let p = start; p <= end; p++) pagesToNumber.add(p);
+          }
+        } else {
+          const pageNum = Number(range);
+          if (pageNum > 0 && pageNum <= totalPages) {
+            pagesToNumber.add(pageNum);
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < totalPages; i++) {
+      const pageNum = i + 1;
+      
+      if (pageRange === 'skip-first' && pageNum === 1) continue;
+      if (pageRange === 'custom' && !pagesToNumber.has(pageNum)) continue;
+
+      const page = pages[i];
+      const { width, height } = page.getSize();
+      
+      let text = String(currentNumber);
+      if (format === 'page-number') text = `Page ${currentNumber}`;
+      else if (format === 'number-of-total') text = `${currentNumber} of ${totalPages}`;
+      else if (format === 'page-number-of-total') text = `Page ${currentNumber} of ${totalPages}`;
+      else if (format === 'dashed') text = `- ${currentNumber} -`;
+
+      const textWidth = selectedFont.widthOfTextAtSize(text, fSize);
+      
+      let x, y;
+      
+      // Calculate Y position
+      if (position.startsWith('top')) {
+        y = height - mSize;
+      } else {
+        // default to bottom
+        y = mSize;
+      }
+      
+      // Calculate X position
+      if (position.endsWith('left')) {
+        x = mSize;
+      } else if (position.endsWith('right')) {
+        x = width - mSize - textWidth;
+      } else {
+        // center
+        x = (width / 2) - (textWidth / 2);
+      }
+      
+      page.drawText(text, {
+        x,
+        y,
+        size: fSize,
+        font: selectedFont,
+        color: fontColor,
+      });
+      
+      currentNumber++;
+    }
+
+    const numberedPdfBytes = await pdfDoc.save();
+    const outputFilename = `numbered_${Date.now()}.pdf`;
+    const outputPath = path.join(OUTPUTS_DIR, outputFilename);
+    fs.writeFileSync(outputPath, numberedPdfBytes);
+
+    res.json({
+      success: true,
+      filename: outputFilename,
+      downloadUrl: `/uploads/outputs/${outputFilename}`,
+      size: numberedPdfBytes.length
+    });
+  } catch (error) {
+    console.error('Page Numbers error:', error);
+    res.status(500).json({ error: 'Failed to add page numbers: ' + error.message });
+  }
+}
+
+/**
+ * Security Suite (Unlock/Protect PDF)
+ */
+export async function unlockPdf(req, res) {
+  try {
+    const file = req.file;
+    const { 
+      securityMode = 'unlock',
+      unlockPassword,
+      isSmartUnlock = 'false',
+      protectPassword,
+      restrictPrinting,
+      restrictCopying,
+      restrictModifying
+    } = req.body;
+
+    if (!file) {
+      return res.status(400).json({ error: 'Please upload a PDF file.' });
+    }
+
+    if (securityMode === 'unlock' && isSmartUnlock !== 'true' && !unlockPassword) {
+      return res.status(400).json({ error: 'Please provide the password to unlock the PDF, or enable Smart Unlock.' });
+    }
+    
+    if (securityMode === 'protect' && !protectPassword) {
+      return res.status(400).json({ error: 'Please provide a new password to encrypt the PDF.' });
+    }
+
+    const outputFilename = `${securityMode === 'unlock' ? 'unlocked' : 'protected'}_${Date.now()}.pdf`;
+    
+    if (!fs.existsSync(OUTPUTS_DIR)) {
+      fs.mkdirSync(OUTPUTS_DIR, { recursive: true });
+    }
+
+    const outputPath = path.join(OUTPUTS_DIR, outputFilename);
+    
+    let command;
+    if (securityMode === 'unlock') {
+      command = `gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sPDFPassword="${unlockPassword || ''}" -sOutputFile="${outputPath}" "${file.path}"`;
+    } else {
+      command = `gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOwnerPassword="${protectPassword}" -sUserPassword="${protectPassword}" -dEncryptionR=3 -dKeyLength=128 -sOutputFile="${outputPath}" "${file.path}"`;
+    }
+
+    await execPromise(command);
+
+    if (!fs.existsSync(outputPath)) {
+      throw new Error(`Failed to ${securityMode} PDF.`);
+    }
+    
+    const finalSize = fs.statSync(outputPath).size;
+
+    res.json({
+      success: true,
+      filename: outputFilename,
+      downloadUrl: `/uploads/outputs/${outputFilename}`,
+      size: finalSize,
+      message: `PDF has been successfully ${securityMode === 'unlock' ? 'unlocked' : 'protected'}!`
+    });
+  } catch (error) {
+    console.error('Security Suite error:', error);
+    res.status(500).json({ error: 'Failed to process secure PDF: ' + error.message });
   }
 }

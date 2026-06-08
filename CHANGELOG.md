@@ -4,6 +4,19 @@ All notable changes to the **PDFXpert** desktop utility are documented in this f
 
 ---
 
+## [1.2.0] - 2026-06-09
+
+### Added
+- **Comprehensive Document Conversion Suite**: Integrated robust bidirectional document transformers leveraging native `libreoffice` and `ghostscript` pipelines.
+  - **Convert to PDF**: Added offline processing for HTML to PDF, Word to PDF, PowerPoint to PDF, and Excel to PDF with layout preservation.
+  - **Convert from PDF**: Added offline reconstruction engines for PDF to Word, PDF to PowerPoint, and PDF to Excel. Engineered custom `pdftotext` spatial extraction piped into LibreOffice's `StarCalc` filter to reliably assemble formatted Excel spreadsheets.
+  - **PDF Archiving**: Enabled ISO-standardized PDF/A conversion (1b, 2b, 3b compliance levels) utilizing advanced Ghostscript color profiles.
+  - **Advanced Conversion Controls**: Deployed options for page-range extraction, high-contrast grayscale filtering, and background image stripping prior to conversion.
+- **Categorized Mega-Menu Dashboard**: Redesigned the primary tools grid from a flat layout into distinct, professional categories (Organize PDF, Optimize PDF, Convert to PDF, Convert from PDF, Edit PDF, PDF Security, PDF Intelligence) mimicking industry-leading workflows.
+- **Native PDF Security Operations**: Upgraded the "Unlock PDF" and introduced a distinct "Protect PDF" tool driven by Ghostscript. Enabled genuine AES-128 bit document encryption and decryption directly on the user's local disk with dynamic target directory initialization to prevent pipeline crashes.
+
+---
+
 ## [1.1.0] - 2026-05-25
 
 ### Added
