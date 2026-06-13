@@ -91,7 +91,7 @@ function startBackend() {
   backendProcess = spawn('node', [serverPath], {
     env: { ...process.env, PORT: '3001', NODE_ENV: 'production' },
     stdio: 'inherit',
-    shell: true
+    shell: false
   });
 
   backendProcess.on('error', (err) => {
@@ -120,8 +120,31 @@ function createWindow() {
   });
 
   if (isDev) {
-    // In development, load from Next.js local dev server (supporting Fast Refresh & Turbopack)
-    mainWindow.loadURL('http://localhost:3000');
+    // Load local loading page to avoid blank screen during Next.js compilation
+    mainWindow.loadFile(path.join(__dirname, 'loading.html'));
+
+    const http = require('http');
+    const devServerUrl = 'http://localhost:3000';
+    
+    // Check if the Next.js dev server has finished compiling the page and is ready
+    const checkServer = () => {
+      http.get(devServerUrl, (res) => {
+        if (res.statusCode === 200) {
+          if (mainWindow) {
+            mainWindow.loadURL(devServerUrl);
+          }
+        } else {
+          // Dev server is up but returned a non-200 code (e.g. compiling), check again
+          setTimeout(checkServer, 300);
+        }
+      }).on('error', () => {
+        // Dev server not up or compiling, retry in 300ms
+        setTimeout(checkServer, 300);
+      });
+    };
+    
+    // Begin checking dev server status
+    checkServer();
   } else {
     // In production, load natively from Next.js static files via custom secure 'app' scheme
     mainWindow.loadURL('app://./index.html');

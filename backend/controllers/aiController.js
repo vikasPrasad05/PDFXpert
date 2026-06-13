@@ -1,17 +1,65 @@
 import fs from 'fs';
+import path from 'path';
+import { PDFDocument } from 'pdf-lib';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { extractTextFromPdf } from '../utils/helpers.js';
 
+function parsePageRanges(rangeStr, totalPages) {
+  const pages = new Set();
+  if (!rangeStr) return pages;
+  
+  const parts = rangeStr.split(',').map(p => p.trim());
+  for (const part of parts) {
+    if (part.includes('-')) {
+      const [start, end] = part.split('-').map(Number);
+      if (!isNaN(start) && !isNaN(end) && start > 0 && end <= totalPages && start <= end) {
+        for (let p = start; p <= end; p++) {
+          pages.add(p);
+        }
+      }
+    } else {
+      const pageNum = Number(part);
+      if (!isNaN(pageNum) && pageNum > 0 && pageNum <= totalPages) {
+        pages.add(pageNum);
+      }
+    }
+  }
+  return pages;
+}
+
 export async function extractPdfText(req, res) {
+  let tempFilePath = null;
   try {
     const file = req.file;
-    const { mode = 'raw', extractEmails = 'false', extractPhones = 'false', extractLinks = 'false', apiKey } = req.body;
+    const { mode = 'raw', extractEmails = 'false', extractPhones = 'false', extractLinks = 'false', apiKey, pages: pagesToExtract } = req.body;
 
     if (!file) {
       return res.status(400).json({ error: 'Please upload a PDF file.' });
     }
 
-    const { text, pages } = await extractTextFromPdf(file.path);
+    let filePathToParse = file.path;
+
+    if (pagesToExtract && pagesToExtract.trim().length > 0) {
+      const existingPdfBytes = fs.readFileSync(file.path);
+      const pdfDoc = await PDFDocument.load(existingPdfBytes);
+      const totalPages = pdfDoc.getPageCount();
+      const toExtractSet = parsePageRanges(pagesToExtract, totalPages);
+      
+      if (toExtractSet.size > 0) {
+        const slicedPdfDoc = await PDFDocument.create();
+        const pagesToCopy = Array.from(toExtractSet).sort((a, b) => a - b).map(p => p - 1);
+        const copiedPages = await slicedPdfDoc.copyPages(pdfDoc, pagesToCopy);
+        copiedPages.forEach(page => slicedPdfDoc.addPage(page));
+        
+        const slicedPdfBytes = await slicedPdfDoc.save();
+        const runId = Math.random().toString(36).substring(7);
+        tempFilePath = path.join(path.dirname(file.path), `extract_temp_${runId}.pdf`);
+        fs.writeFileSync(tempFilePath, slicedPdfBytes);
+        filePathToParse = tempFilePath;
+      }
+    }
+
+    const { text, pages } = await extractTextFromPdf(filePathToParse);
     let finalOutput = text;
 
     if (mode === 'entities' || extractEmails === 'true' || extractPhones === 'true' || extractLinks === 'true') {
@@ -55,7 +103,7 @@ export async function extractPdfText(req, res) {
         finalOutput = "[DEMO MODE: AI Clean up requires Gemini API Key]\n\n" + text;
       } else {
         const ai = new GoogleGenerativeAI(key);
-        const model = ai.getGenerativeModel({ model: 'gemini-1.5-flash' });
+        const model = ai.getGenerativeModel({ model: 'gemini-3.5-flash' });
         const prompt = `You are a text cleanup assistant. The following text is extracted from a PDF and may contain broken words, weird line breaks, headers/footers in the middle of sentences, and messy formatting.
         Please clean up the text, fix the hyphenation, remove repeating headers/footers, and format it into proper readable paragraphs. Do not summarize or change the meaning, just format and clean up the original text.
         
@@ -68,6 +116,14 @@ export async function extractPdfText(req, res) {
       }
     }
 
+    if (tempFilePath && fs.existsSync(tempFilePath)) {
+      try {
+        fs.unlinkSync(tempFilePath);
+      } catch (err) {
+        console.error('Failed to clean up temp sliced PDF:', err);
+      }
+    }
+
     res.json({
       success: true,
       pdfText: finalOutput,
@@ -76,6 +132,13 @@ export async function extractPdfText(req, res) {
     });
 
   } catch (error) {
+    if (tempFilePath && fs.existsSync(tempFilePath)) {
+      try {
+        fs.unlinkSync(tempFilePath);
+      } catch (err) {
+        console.error('Failed to clean up temp sliced PDF in error handler:', err);
+      }
+    }
     console.error('Extract PDF Text error:', error);
     res.status(500).json({ error: 'Failed to extract PDF text: ' + error.message });
   }
@@ -115,7 +178,7 @@ export async function chatWithPdf(req, res) {
     // Note: The newer SDK might use new GoogleGenAI({ apiKey }) or standard initialization
     const ai = new GoogleGenerativeAI(key);
     // Use gemini-1.5-flash for standard speedy processing
-    const model = ai.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = ai.getGenerativeModel({ model: 'gemini-3.5-flash' });
 
     // Construct the context prompt
     const systemPrompt = `You are a helpful PDF AI Assistant. You have access to the contents of a PDF document below.
@@ -194,7 +257,7 @@ export async function summarizePdf(req, res) {
     }
 
     const ai = new GoogleGenerativeAI(key);
-    const model = ai.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = ai.getGenerativeModel({ model: 'gemini-3.5-flash' });
 
     const prompt = `You are an expert document analyst. Read the following text extracted from a PDF document and create a professional, comprehensive, and beautiful markdown summary.
     
@@ -256,7 +319,7 @@ export async function translatePdf(req, res) {
     }
 
     const ai = new GoogleGenerativeAI(key);
-    const model = ai.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const model = ai.getGenerativeModel({ model: 'gemini-3.5-flash' });
 
     let styleInstruction = 'Keep it natural and appropriate for the context.';
     if (tone === 'Formal') styleInstruction = 'Use a highly formal, professional, and business-appropriate tone.';

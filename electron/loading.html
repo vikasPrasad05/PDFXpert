@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDFXpert - Initializing...</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
+
+    :root {
+      --bg: #0F172A;
+      --text: #F8FAFC;
+      --text-muted: #64748B;
+      --primary: #3B82F6;
+      --primary-glow: rgba(59, 130, 246, 0.15);
+      --border: #1E293B;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .container {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 24px;
+      max-width: 400px;
+      padding: 20px;
+    }
+
+    /* Outer glow ring */
+    .logo-glow-wrapper {
+      position: relative;
+      width: 90px;
+      height: 90px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+
+    .logo-glow {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 24px;
+      background: var(--primary);
+      opacity: 0.12;
+      filter: blur(16px);
+      animation: pulseGlow 2.5s infinite ease-in-out;
+    }
+
+    .logo-box {
+      width: 72px;
+      height: 72px;
+      background: linear-gradient(135deg, #3B82F6, #1D4ED8);
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      font-family: 'Outfit', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(59, 130, 246, 0.3),
+                  inset 0 2px 4px rgba(255, 255, 255, 0.2);
+      z-index: 1;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      animation: logoEntrance 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .brand-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(to right, #FFFFFF, #E2E8F0);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+      opacity: 0;
+      animation: fadeInUp 0.8s ease forwards 0.3s;
+    }
+
+    .brand-subtitle {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      font-weight: 500;
+      opacity: 0;
+      animation: fadeInUp 0.8s ease forwards 0.5s;
+    }
+
+    .loader-container {
+      width: 220px;
+      height: 4px;
+      background-color: var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      margin-top: 12px;
+      opacity: 0;
+      animation: fadeIn 0.5s ease forwards 0.7s;
+    }
+
+    .loader-bar {
+      height: 100%;
+      width: 50%;
+      background: linear-gradient(90deg, #3B82F6, #60A5FA);
+      border-radius: 10px;
+      position: absolute;
+      animation: loadingAnim 1.8s infinite ease-in-out;
+      box-shadow: 0 0 8px rgba(59, 130, 246, 0.5);
+    }
+
+    .status-text {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-top: 4px;
+      height: 20px;
+      opacity: 0;
+      animation: fadeIn 0.5s ease forwards 0.7s;
+    }
+
+    .footer-note {
+      position: absolute;
+      bottom: 24px;
+      font-size: 0.75rem;
+      color: #475569;
+      letter-spacing: 0.05em;
+      opacity: 0;
+      animation: fadeIn 1s ease forwards 1s;
+    }
+
+    /* Keyframes */
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); opacity: 0.12; }
+      50% { transform: scale(1.15); opacity: 0.22; }
+    }
+
+    @keyframes logoEntrance {
+      from { transform: scale(0.6) rotate(-10deg); opacity: 0; }
+      to { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    @keyframes fadeInUp {
+      from { transform: translateY(12px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes loadingAnim {
+      0% { left: -50%; }
+      50% { left: 100%; }
+      100% { left: -50%; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="logo-glow-wrapper">
+      <div class="logo-glow"></div>
+      <div class="logo-box">PX</div>
+    </div>
+    
+    <div>
+      <h1 class="brand-title">PDFXpert</h1>
+      <p class="brand-subtitle">Professional Workspace</p>
+    </div>
+
+    <div class="loader-container">
+      <div class="loader-bar"></div>
+    </div>
+
+    <p class="status-text" id="status">Starting dev environment...</p>
+  </div>
+
+  <div class="footer-note">BY DAVLABS</div>
+
+  <script>
+    // Smooth status messages while waiting
+    const statuses = [
+      "Starting dev environment...",
+      "Resolving local dependencies...",
+      "Starting PDF & AI engines...",
+      "Compiling UI components...",
+      "Ready in a few seconds..."
+    ];
+    let idx = 0;
+    const statusEl = document.getElementById('status');
+    
+    setInterval(() => {
+      if (idx < statuses.length - 1) {
+        idx++;
+        statusEl.style.opacity = '0';
+        setTimeout(() => {
+          statusEl.textContent = statuses[idx];
+          statusEl.style.opacity = '1';
+        }, 200);
+      }
+    }, 2000);
+  </script>
+</body>
+</html>

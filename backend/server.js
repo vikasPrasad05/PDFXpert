@@ -12,7 +12,17 @@ import {
   imagesToPdf,
   rotatePdf,
   addPageNumbers,
-  unlockPdf
+  unlockPdf,
+  redactPdf,
+  rearrangePdf,
+  editPdf,
+  removePages,
+  extractPages,
+  scanToPdf,
+  repairPdf,
+  cropPdf,
+  signPdf,
+  addPdfFormFields
 } from './controllers/pdfController.js';
 import { performOcr } from './controllers/ocrController.js';
 import { 
@@ -122,6 +132,26 @@ const logHistoryMiddleware = (toolName) => {
           case 'unlock':
             details = `Successfully unlocked PDF with provided password.`;
             break;
+          case 'repair':
+            details = `Repaired corrupted structural tables using ${req.body.repairLevel || 'standard'} recovery.`;
+            break;
+          case 'rearrange':
+            details = `Rearranged, rotated or deleted pages. Output has ${data.filename ? 'rearranged pages' : 'processed pages'}.`;
+            break;
+          case 'edit':
+            details = `Applied annotations and layout edits to PDF pages.`;
+            break;
+          case 'remove-pages':
+            details = `Removed specified pages from the PDF.`;
+            break;
+          case 'extract-pages':
+            details = data.isBatch 
+              ? `Extracted every single page into separate files.`
+              : `Extracted specified pages into a new PDF.`;
+            break;
+          case 'scan-to-pdf':
+            details = `Compiled scanned image(s) into a PDF document.`;
+            break;
           case 'word-to-pdf':
             details = `Converted Word document(s) to PDF format.`;
             break;
@@ -145,6 +175,15 @@ const logHistoryMiddleware = (toolName) => {
             break;
           case 'pdf-to-pdfa':
             details = `Converted PDF(s) to PDF/A archive format.`;
+            break;
+          case 'crop':
+            details = `Cropped PDF margins (T:${req.body.marginTop||0}pt B:${req.body.marginBottom||0}pt L:${req.body.marginLeft||0}pt R:${req.body.marginRight||0}pt).`;
+            break;
+          case 'sign':
+            details = `Electronically signed PDF using ${req.body.signType || 'text'} signature.`;
+            break;
+          case 'pdf-forms':
+            details = `Added interactive ${req.body.fieldType || 'text'} form field to PDF.`;
             break;
         }
 
@@ -173,23 +212,16 @@ app.post('/api/pdf/images-to-pdf', upload.array('files', 50), logHistoryMiddlewa
 app.post('/api/pdf/rotate', upload.single('file'), logHistoryMiddleware('rotate'), rotatePdf);
 app.post('/api/pdf/page-numbers', upload.single('file'), logHistoryMiddleware('page-numbers'), addPageNumbers);
 app.post('/api/pdf/unlock', upload.single('file'), logHistoryMiddleware('unlock'), unlockPdf);
-
-// Mock Converter routes (UI frontend dummy endpoints)
-const mockConvertHandler = (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'Please upload a file to convert.' });
-  const parts = req.path.split('/');
-  const route = parts[parts.length - 1]; // e.g. "word-to-pdf"
-  const ext = route.split('-to-')[1] || 'pdf'; // e.g. "pdf" or "word"
-  const targetExt = ext === 'word' ? 'docx' : ext === 'powerpoint' ? 'pptx' : ext === 'excel' ? 'xlsx' : ext === 'pdfa' ? 'pdf' : 'pdf';
-  
-  res.json({
-    success: true,
-    message: 'File successfully converted (Mock Mode)',
-    filename: `converted_${Date.now()}.${targetExt}`,
-    downloadUrl: null, // No actual file produced yet
-    mock: true
-  });
-};
+app.post('/api/pdf/redact', upload.single('file'), logHistoryMiddleware('redact'), redactPdf);
+app.post('/api/pdf/rearrange', upload.single('file'), logHistoryMiddleware('rearrange'), rearrangePdf);
+app.post('/api/pdf/edit', upload.single('file'), logHistoryMiddleware('edit'), editPdf);
+app.post('/api/pdf/remove-pages', upload.single('file'), logHistoryMiddleware('remove-pages'), removePages);
+app.post('/api/pdf/extract-pages', upload.single('file'), logHistoryMiddleware('extract-pages'), extractPages);
+app.post('/api/pdf/scan-to-pdf', upload.any(), logHistoryMiddleware('scan-to-pdf'), scanToPdf);
+app.post('/api/pdf/repair', upload.single('file'), logHistoryMiddleware('repair'), repairPdf);
+app.post('/api/pdf/crop', upload.single('file'), logHistoryMiddleware('crop'), cropPdf);
+app.post('/api/pdf/sign', upload.single('file'), logHistoryMiddleware('sign'), signPdf);
+app.post('/api/pdf/pdf-forms', upload.single('file'), logHistoryMiddleware('pdf-forms'), addPdfFormFields);
 
 app.post('/api/pdf/word-to-pdf', upload.array('files', 50), logHistoryMiddleware('word-to-pdf'), convertToPdf);
 app.post('/api/pdf/powerpoint-to-pdf', upload.array('files', 50), logHistoryMiddleware('powerpoint-to-pdf'), convertToPdf);

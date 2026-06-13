@@ -1,23 +1,533 @@
-'use strict';
-
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  FileText, Scissors, Combine, ShieldAlert, Sparkles, Languages, 
-  Eye, History, Settings, Search, Trash2, Download, Copy, Check, 
+import {
+  FileText, Scissors, Sparkles, Languages,
+  Eye, Settings, Search, Trash2, Download, Copy, Check,
   Upload, ArrowLeft, RefreshCw, Layers, Image as ImageIcon, Sparkle,
-  Sliders, Contrast, AlertCircle, FileDigit, HelpCircle, Key, Moon, Sun, X, Play,
-  Layout, Grid, Code, FileCheck, Shield, Lock
+  Sliders, Contrast, AlertCircle, FileDigit, Key, Moon, Sun, X,
+  Layout, Grid, Code, FileCheck, Shield, ChevronDown, EyeOff, Star, Crop, PenTool, Wrench,
+  Square, MousePointer, Brush, Type, Minus, Circle, Play
 } from 'lucide-react';
 
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 
+const formatPageRanges = (pages) => {
+  if (pages.length === 0) return '';
+  const ranges = [];
+  let start = pages[0];
+  let end = pages[0];
+  
+  for (let i = 1; i < pages.length; i++) {
+    if (pages[i] === end + 1) {
+      end = pages[i];
+    } else {
+      if (start === end) {
+        ranges.push(`${start}`);
+      } else {
+        ranges.push(`${start}-${end}`);
+      }
+      start = pages[i];
+      end = pages[i];
+    }
+  }
+  if (start === end) {
+    ranges.push(`${start}`);
+  } else {
+    ranges.push(`${start}-${end}`);
+  }
+  return ranges.join(', ');
+};
+
+const ScanPageCard = ({ file, index, colorMode, resolution, ocrSearchable, onRemove }) => {
+  const [url, setUrl] = React.useState('');
+
+  React.useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+
+  if (!url) return null;
+
+  let filterString = '';
+  if (colorMode === 'grayscale') {
+    filterString = 'grayscale(100%)';
+  } else if (colorMode === 'mono') {
+    filterString = 'grayscale(100%) contrast(400%) brightness(95%)';
+  }
+  if (resolution === '150') {
+    filterString += (filterString ? ' ' : '') + 'blur(0.5px)';
+  }
+
+  return (
+    <div className="scan-page-card" style={{
+      border: '1px solid var(--border-color)',
+      borderRadius: '12px',
+      padding: '12px',
+      backgroundColor: 'var(--bg-search)',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: '10px',
+      position: 'relative',
+      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+      borderWidth: ocrSearchable ? '1.5px' : '1px',
+      borderColor: ocrSearchable ? 'var(--primary)' : 'var(--border-color)',
+      boxShadow: ocrSearchable ? '0 0 12px rgba(58, 134, 255, 0.08)' : 'none',
+    }}>
+      {ocrSearchable && (
+        <div style={{
+          position: 'absolute',
+          top: '-8px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          backgroundColor: 'var(--primary)',
+          color: '#ffffff',
+          fontSize: '0.6rem',
+          fontWeight: 700,
+          padding: '2px 8px',
+          borderRadius: '10px',
+          whiteSpace: 'nowrap',
+          zIndex: 10,
+          boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+        }}>
+          ✨ OCR Active
+        </div>
+      )}
+
+      <div style={{
+        position: 'absolute',
+        top: '8px',
+        right: '8px',
+        zIndex: 10
+      }}>
+        <button
+          onClick={onRemove}
+          style={{
+            background: 'rgba(239, 68, 68, 0.85)',
+            border: 'none',
+            borderRadius: '50%',
+            width: '24px',
+            height: '24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            color: '#ffffff',
+            boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+            transition: 'all 0.2s'
+          }}
+          title="Remove image"
+          onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.1)'}
+          onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+        >
+          <Trash2 size={12} />
+        </button>
+      </div>
+
+      <div style={{
+        width: '100%',
+        aspectRatio: '1/1.414',
+        backgroundColor: '#fff',
+        border: '1px solid var(--border-color)',
+        borderRadius: '6px',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        overflow: 'hidden',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+        position: 'relative'
+      }}>
+        <img 
+          src={url} 
+          alt={`Page ${index + 1}`} 
+          style={{ 
+            width: '100%', 
+            height: '100%', 
+            objectFit: 'cover',
+            filter: filterString || 'none',
+            transition: 'filter 0.3s ease'
+          }} 
+        />
+        <div style={{
+          position: 'absolute',
+          bottom: '8px',
+          left: '8px',
+          backgroundColor: ocrSearchable ? 'var(--primary)' : 'rgba(0,0,0,0.6)',
+          color: '#fff',
+          padding: '2px 8px',
+          borderRadius: '10px',
+          fontSize: '0.75rem',
+          fontWeight: 600,
+          boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+        }}>
+          #{index + 1}
+        </div>
+      </div>
+      
+      <div style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '4px',
+        width: '100%',
+        fontSize: '0.7rem',
+        textAlign: 'center'
+      }}>
+        <span style={{ fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }} title={file.name}>
+          {file.name}
+        </span>
+        <span style={{ color: 'var(--text-muted)' }}>
+          Size: {(file.size / 1024).toFixed(0)} KB
+        </span>
+      </div>
+    </div>
+  );
+};
+
+const ImageToPdfPageCard = ({ file, index, pageSize, orientation, margin, imageFit, onRemove }) => {
+  const [url, setUrl] = React.useState('');
+
+  React.useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+
+  if (!url) return null;
+
+  // Compute margin size
+  let paddingVal = '0px';
+  if (margin === 'small') paddingVal = '6px';
+  if (margin === 'large') paddingVal = '16px';
+
+  // Compute container aspect ratio
+  let aspectRatioVal = '1/1';
+  if (pageSize !== 'auto') {
+    aspectRatioVal = orientation === 'landscape' ? '1.414/1' : '1/1.414';
+  }
+
+  return (
+    <div style={{
+      border: '1px solid var(--border-color)',
+      borderRadius: '12px',
+      padding: '12px',
+      backgroundColor: 'var(--bg-search)',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: '10px',
+      position: 'relative',
+      overflow: 'hidden',
+      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+    }}>
+      {/* Action/Page badge */}
+      <div style={{
+        position: 'absolute',
+        top: '6px',
+        left: '6px',
+        backgroundColor: 'var(--primary)',
+        color: '#fff',
+        fontSize: '0.65rem',
+        fontWeight: 700,
+        padding: '2px 8px',
+        borderRadius: '4px',
+        zIndex: 10
+      }}>
+        PAGE {index + 1}
+      </div>
+
+      {/* Remove button */}
+      <div style={{
+        position: 'absolute',
+        top: '6px',
+        right: '6px',
+        zIndex: 10
+      }}>
+        <button
+          onClick={onRemove}
+          style={{
+            background: 'rgba(239, 68, 68, 0.85)',
+            border: 'none',
+            borderRadius: '50%',
+            width: '20px',
+            height: '20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            color: '#ffffff',
+            boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+          }}
+          title="Remove Image"
+        >
+          <Trash2 size={10} />
+        </button>
+      </div>
+
+      {/* Simulated Page Frame */}
+      <div style={{
+        width: '100%',
+        aspectRatio: aspectRatioVal,
+        backgroundColor: '#ffffff',
+        border: '1px solid var(--border-color)',
+        borderRadius: '6px',
+        padding: paddingVal,
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        overflow: 'hidden',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+        transition: 'all 0.3s ease'
+      }}>
+        <img 
+          src={url} 
+          alt={`Upload ${index + 1}`} 
+          style={{ 
+            width: '100%', 
+            height: '100%', 
+            objectFit: imageFit,
+            borderRadius: '2px',
+            transition: 'all 0.3s ease'
+          }} 
+        />
+      </div>
+
+      {/* File metadata */}
+      <div style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '2px',
+        width: '100%',
+        fontSize: '0.7rem',
+        textAlign: 'center'
+      }}>
+        <span style={{ fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }} title={file.name}>
+          {file.name}
+        </span>
+        <span style={{ color: 'var(--text-muted)' }}>
+          Size: {(file.size / 1024).toFixed(0)} KB | Format: {file.type.split('/')[1]?.toUpperCase() || 'IMG'}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+const OcrPageCard = ({ file, index, aiCleanup, smartExtract, onRemove }) => {
+  const [url, setUrl] = React.useState('');
+
+  React.useEffect(() => {
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+
+  if (!url) return null;
+
+  // Cleanup filter simulation
+  let filterString = '';
+  if (aiCleanup) {
+    filterString = 'contrast(125%) brightness(102%) saturate(110%)';
+  }
+
+  return (
+    <div className="ocr-page-card" style={{
+      border: '1px solid var(--border-color)',
+      borderRadius: '12px',
+      padding: '12px',
+      backgroundColor: 'var(--bg-search)',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      gap: '10px',
+      position: 'relative',
+      overflow: 'hidden',
+      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+      borderWidth: aiCleanup || smartExtract ? '1.5px' : '1px',
+      borderColor: aiCleanup || smartExtract ? 'var(--primary)' : 'var(--border-color)',
+      boxShadow: aiCleanup || smartExtract ? '0 0 12px rgba(58, 134, 255, 0.1)' : 'none',
+    }}>
+      {/* Scanning laser animation line */}
+      <div style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        height: '2px',
+        background: 'linear-gradient(90deg, transparent, var(--primary), transparent)',
+        boxShadow: '0 0 8px var(--primary)',
+        animation: 'ocrLaserSweep 3s infinite linear',
+        zIndex: 5,
+        pointerEvents: 'none'
+      }} />
+
+      {smartExtract && (
+        <div style={{
+          position: 'absolute',
+          top: '-8px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          backgroundColor: '#10b981',
+          color: '#ffffff',
+          fontSize: '0.6rem',
+          fontWeight: 700,
+          padding: '2px 8px',
+          borderRadius: '10px',
+          whiteSpace: 'nowrap',
+          zIndex: 10,
+          boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+        }}>
+          🧠 AI Smart Extraction Active
+        </div>
+      )}
+
+      <div style={{
+        position: 'absolute',
+        top: '8px',
+        right: '8px',
+        zIndex: 10
+      }}>
+        <button
+          onClick={onRemove}
+          style={{
+            background: 'rgba(239, 68, 68, 0.85)',
+            border: 'none',
+            borderRadius: '50%',
+            width: '24px',
+            height: '24px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            color: '#ffffff',
+            boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+            transition: 'all 0.2s'
+          }}
+          title="Remove image"
+          onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.1)'}
+          onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+        >
+          <Trash2 size={12} />
+        </button>
+      </div>
+
+      <div style={{
+        width: '100%',
+        aspectRatio: '1/1.414',
+        backgroundColor: '#fff',
+        border: '1px solid var(--border-color)',
+        borderRadius: '6px',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        overflow: 'hidden',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+        position: 'relative'
+      }}>
+        <img 
+          src={url} 
+          alt={`OCR Page ${index + 1}`} 
+          style={{ 
+            width: '100%', 
+            height: '100%', 
+            objectFit: 'cover',
+            filter: filterString || 'none',
+            transition: 'filter 0.3s ease'
+          }} 
+        />
+        
+        {/* Smart Extract simulated bounding boxes */}
+        {smartExtract && (
+          <div style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            zIndex: 4,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-around',
+            padding: '10%'
+          }}>
+            <div style={{ border: '1px dashed #10b981', backgroundColor: 'rgba(16, 185, 129, 0.05)', height: '15%', borderRadius: '2px', position: 'relative' }}>
+              <span style={{ position: 'absolute', top: -10, left: 2, fontSize: '0.45rem', color: '#10b981', fontWeight: 800 }}>HEADER</span>
+            </div>
+            <div style={{ border: '1px dashed #10b981', backgroundColor: 'rgba(16, 185, 129, 0.05)', height: '40%', borderRadius: '2px', position: 'relative' }}>
+              <span style={{ position: 'absolute', top: -10, left: 2, fontSize: '0.45rem', color: '#10b981', fontWeight: 800 }}>TABLE / BODY</span>
+            </div>
+            <div style={{ border: '1px dashed #10b981', backgroundColor: 'rgba(16, 185, 129, 0.05)', height: '15%', borderRadius: '2px', position: 'relative' }}>
+              <span style={{ position: 'absolute', top: -10, left: 2, fontSize: '0.45rem', color: '#10b981', fontWeight: 800 }}>METADATA</span>
+            </div>
+          </div>
+        )}
+
+        <div style={{
+          position: 'absolute',
+          bottom: '8px',
+          left: '8px',
+          backgroundColor: 'var(--primary)',
+          color: '#fff',
+          padding: '2px 8px',
+          borderRadius: '10px',
+          fontSize: '0.75rem',
+          fontWeight: 600,
+          boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+          zIndex: 6
+        }}>
+          #{index + 1}
+        </div>
+      </div>
+      
+      <div style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '4px',
+        width: '100%',
+        fontSize: '0.7rem',
+        textAlign: 'center'
+      }}>
+        <span style={{ fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }} title={file.name}>
+          {file.name}
+        </span>
+        <span style={{ color: 'var(--text-muted)' }}>
+          Size: {(file.size / 1024).toFixed(0)} KB
+        </span>
+      </div>
+    </div>
+  );
+};
+
+const parsePageRanges = (rangeStr, maxPage) => {
+  const selected = new Set();
+  if (!rangeStr) return selected;
+  const parts = rangeStr.split(',');
+  for (let part of parts) {
+    part = part.trim();
+    if (part.includes('-')) {
+      const [startStr, endStr] = part.split('-');
+      const start = parseInt(startStr);
+      const end = parseInt(endStr);
+      if (!isNaN(start) && !isNaN(end)) {
+        const from = Math.min(start, end);
+        const to = Math.min(Math.max(start, end), maxPage);
+        for (let i = from; i <= to; i++) {
+          selected.add(i);
+        }
+      }
+    } else {
+      const val = parseInt(part);
+      if (!isNaN(val) && val >= 1 && val <= maxPage) {
+        selected.add(val);
+      }
+    }
+  }
+  return selected;
+};
+
 export default function PDFMasterDashboard() {
   // Navigation State: 'dashboard' | 'history' | 'settings' | 'ai-chat' | 'tool-[name]'
   const [currentView, setCurrentView] = useState('dashboard');
   const [searchTerm, setSearchTerm] = useState('');
+  const [searchVal, setSearchVal] = useState('');
   const [theme, setTheme] = useState('light');
   
   // Settings & Keys State
@@ -27,6 +537,7 @@ export default function PDFMasterDashboard() {
   const [showServiceModal, setShowServiceModal] = useState(false);
   const [disabledTools, setDisabledTools] = useState({});
   const [compressRatio, setCompressRatio] = useState(40);
+  const [favoriteTools, setFavoriteTools] = useState([]);
 
   // Global State for UI notifications
   const [toast, setToast] = useState(null);
@@ -41,6 +552,7 @@ export default function PDFMasterDashboard() {
   const [compressMode, setCompressMode] = useState('all'); // 'all' | 'individual'
   const [activeIndividualIndex, setActiveIndividualIndex] = useState(0);
   const [individualRatios, setIndividualRatios] = useState({});
+  const [compressPdfPages, setCompressPdfPages] = useState([]);
   const [successPreviewUrl, setSuccessPreviewUrl] = useState(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [previewModalUrl, setPreviewModalUrl] = useState('');
@@ -75,6 +587,7 @@ export default function PDFMasterDashboard() {
   const [watermarkPosition, setWatermarkPosition] = useState('center');
   const [watermarkFontFamily, setWatermarkFontFamily] = useState('HelveticaBold');
   const [watermarkPageRange, setWatermarkPageRange] = useState('all');
+  const [watermarkPreviewUrl, setWatermarkPreviewUrl] = useState('');
   // 3. OCR / Translation State
   const [ocrLanguage, setOcrLanguage] = useState('eng');
   const [ocrAiCleanup, setOcrAiCleanup] = useState(true);
@@ -89,6 +602,10 @@ export default function PDFMasterDashboard() {
   const [extractEmails, setExtractEmails] = useState(false);
   const [extractPhones, setExtractPhones] = useState(false);
   const [extractLinks, setExtractLinks] = useState(false);
+  const [extractTextPages, setExtractTextPages] = useState([]);
+  const [extractTextSelectedPages, setExtractTextSelectedPages] = useState(new Set());
+  const [extractTextRangeMode, setExtractTextRangeMode] = useState('all'); // 'all' | 'selected'
+  const [extractTextRange, setExtractTextRange] = useState('');
   // 4. PDF AI Chat State
   const [pdfContextText, setPdfContextText] = useState('');
   const [chatMessage, setChatMessage] = useState('');
@@ -110,12 +627,25 @@ export default function PDFMasterDashboard() {
   const [imgToPdfFit, setImgToPdfFit] = useState('contain');
 
   // Rotate PDF State
-  const [rotateMode, setRotateMode] = useState('global');
+  const [rotateMode, setRotateMode] = useState('visual');
   const [rotateAngle, setRotateAngle] = useState('90');
   const [rotatePageRange, setRotatePageRange] = useState('all');
   const [rotateCustomRanges, setRotateCustomRanges] = useState('');
   const [individualRotations, setIndividualRotations] = useState({});
   const [rotatePdfPages, setRotatePdfPages] = useState([]);
+  
+  // Rearrange PDF State
+  const [rearrangePdfPages, setRearrangePdfPages] = useState([]);
+  const [rearrangePageOrder, setRearrangePageOrder] = useState([]); // Array of { pageNum, id }
+  const [rearrangePageRotations, setRearrangePageRotations] = useState({}); // { [pageNum]: angle }
+
+  // Remove Pages State
+  const [removePdfPages, setRemovePdfPages] = useState([]);
+  const [removeSelectedPages, setRemoveSelectedPages] = useState(new Set());
+
+  // Extract Pages State
+  const [extractPdfPages, setExtractPdfPages] = useState([]);
+  const [extractSelectedPages, setExtractSelectedPages] = useState(new Set());
 
   // Page Numbers State
   const [pageNumberPos, setPageNumberPos] = useState('bottom-center');
@@ -151,14 +681,136 @@ export default function PDFMasterDashboard() {
   const [unlockPassword, setUnlockPassword] = useState('');
   const [isSmartUnlock, setIsSmartUnlock] = useState(false);
   const [protectPassword, setProtectPassword] = useState('');
+  const [wordsToRedact, setWordsToRedact] = useState('');
+  
+  // Interactive Redact State
+  const [redactPages, setRedactPages] = useState([]);
+  const [redactBoxes, setRedactBoxes] = useState({}); // { [pageNum]: [{ id, x, y, width, height }] } in percentages
+  const [redactActivePage, setRedactActivePage] = useState(1);
+  const [isDrawingRedact, setIsDrawingRedact] = useState(false);
+  const redactStartPosRef = useRef({ x: 0, y: 0 });
+  const currentRedactBoxRef = useRef(null);
+  const [currentRedactBox, setCurrentRedactBox] = useState(null);
+  const redactContainerRef = useRef(null);
   const [restrictPrinting, setRestrictPrinting] = useState(false);
   const [restrictCopying, setRestrictCopying] = useState(false);
   const [restrictModifying, setRestrictModifying] = useState(false);
   const [draggedFileIndex, setDraggedFileIndex] = useState(null);
   const [pdfThumbnails, setPdfThumbnails] = useState({});
 
+  // Remove Pages State
+  const [removePagesRange, setRemovePagesRange] = useState('');
+  
+  // Extract Pages State
+  const [extractPagesRange, setExtractPagesRange] = useState('');
+  const [extractPagesMode, setExtractPagesMode] = useState('selected'); // 'selected' | 'all'
+  
+  // Scan to PDF State
+  const [scanSource, setScanSource] = useState('webcam');
+  const [scanResolution, setScanResolution] = useState('300');
+  const [scanColorMode, setScanColorMode] = useState('color');
+  const [scanOcrSearchable, setScanOcrSearchable] = useState(false);
+  
+  // Repair PDF State
+  const [repairLevel, setRepairLevel] = useState('standard');
+  const [repairRebuildCatalog, setRepairRebuildCatalog] = useState(true);
+  const [repairPdfPages, setRepairPdfPages] = useState([]);
+  const [convertFromPdfPages, setConvertFromPdfPages] = useState([]);
+  
+  // Crop PDF State
+  const [cropMarginTop, setCropMarginTop] = useState(20);
+  const [cropMarginBottom, setCropMarginBottom] = useState(20);
+  const [cropMarginLeft, setCropMarginLeft] = useState(20);
+  const [cropMarginRight, setCropMarginRight] = useState(20);
+  
+  // Edit PDF State
+  const [editTextContent, setEditTextContent] = useState('');
+  const [editFontSize, setEditFontSize] = useState(14);
+  const [editPages, setEditPages] = useState([]);
+  const [editActivePage, setEditActivePage] = useState(1);
+  const [editAnnotations, setEditAnnotations] = useState({}); // { [pageNum]: [] }
+  const [clipboardAnnot, setClipboardAnnot] = useState(null);
+  const [editToolMode, setEditToolMode] = useState('select'); // default to select mode
+  const [editTextColor, setEditTextColor] = useState('#2563eb'); // default blue
+  const [editTextFontFamily, setEditTextFontFamily] = useState('Helvetica');
+  const [editStrokeWidth, setEditStrokeWidth] = useState(3);
+  const [editOpacity, setEditOpacity] = useState(1.0);
+  const [editFillColor, setEditFillColor] = useState('transparent');
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [currentDrawingPoints, setCurrentDrawingPoints] = useState([]);
+  const [isDrawingShape, setIsDrawingShape] = useState(false);
+  const [shapeStartPos, setShapeStartPos] = useState({ x: 0, y: 0 });
+  const [currentShape, setCurrentShape] = useState(null);
+  const editContainerRef = useRef(null);
+  const imageInputRef = useRef(null);
+  const [selectedAnnotationId, setSelectedAnnotationId] = useState(null);
+  const [pdfjsLoaded, setPdfjsLoaded] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(100);
+  
+  // PDF Forms State
+  const [formFieldType, setFormFieldType] = useState('text');
+  const [formFieldName, setFormFieldName] = useState('');
+  
+  // Sign PDF State
+  const [signType, setSignType] = useState('text'); // 'text' | 'draw' | 'upload'
+  const [signText, setSignText] = useState('Your Signature');
+  const [signColor, setSignColor] = useState('#000000');
+
   // Refs for custom inputs
   const fileInputRef = useRef(null);
+
+  // Optimized local states for smooth typing
+  const [chatInput, setChatInput] = useState('');
+  const [watermarkTextVal, setWatermarkTextVal] = useState('CONFIDENTIAL\\nDO NOT COPY');
+  const [wordsToRedactVal, setWordsToRedactVal] = useState('');
+  const [splitRangesVal, setSplitRangesVal] = useState('');
+  const [pageNumberCustomRangeVal, setPageNumberCustomRangeVal] = useState('');
+
+  // Sync Search
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setSearchTerm(searchVal);
+    }, 150);
+    return () => clearTimeout(handler);
+  }, [searchVal]);
+
+  useEffect(() => {
+    if (searchTerm === '') {
+      setSearchVal('');
+    }
+  }, [searchTerm]);
+
+  // Sync Watermark Text
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setWatermarkText(watermarkTextVal);
+    }, 150);
+    return () => clearTimeout(handler);
+  }, [watermarkTextVal]);
+
+  // Sync Words to Redact
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setWordsToRedact(wordsToRedactVal);
+    }, 150);
+    return () => clearTimeout(handler);
+  }, [wordsToRedactVal]);
+
+  // Sync Split Ranges
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setSplitRanges(splitRangesVal);
+    }, 150);
+    return () => clearTimeout(handler);
+  }, [splitRangesVal]);
+
+  // Sync Page Number Custom Range
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setPageNumberCustomRange(pageNumberCustomRangeVal);
+    }, 150);
+    return () => clearTimeout(handler);
+  }, [pageNumberCustomRangeVal]);
 
   // Load Settings, History, and PDFjs from CDN on mount
   useEffect(() => {
@@ -186,11 +838,23 @@ export default function PDFMasterDashboard() {
       }
     }
 
+    // Load favorite tools
+    const savedFavorites = localStorage.getItem('pdfxpert-favorite-tools');
+    if (savedFavorites) {
+      try {
+        setFavoriteTools(JSON.parse(savedFavorites));
+      } catch (e) {
+        console.error('Failed to parse favorite tools', e);
+      }
+    }
+
     // Fetch history from backend Express API
     fetchHistory();
 
     // Dynamically load PDF.js from CDN for frontend PDF-to-Image rendering
-    if (!window.pdfjsLib) {
+    if (window.pdfjsLib) {
+      setPdfjsLoaded(true);
+    } else {
       const script = document.createElement('script');
       script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js';
       script.async = true;
@@ -198,6 +862,10 @@ export default function PDFMasterDashboard() {
         window.pdfjsLib = window['pdfjs-dist/build/pdf'];
         window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
         console.log('PDF.js successfully loaded via CDN');
+        setPdfjsLoaded(true);
+      };
+      script.onerror = () => {
+        console.error('Failed to load PDF.js from CDN');
       };
       document.body.appendChild(script);
     }
@@ -206,6 +874,39 @@ export default function PDFMasterDashboard() {
   const triggerToast = (message, type = 'info') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
+  };
+
+  const handleProgrammaticDownload = async (e, url, filename) => {
+    e.preventDefault();
+    triggerToast('Starting download...', 'info');
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Network error');
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (error) {
+      console.error('Download error:', error);
+      triggerToast('Direct download failed, opening securely', 'error');
+      // Fallback for Electron to open externally or in new tab
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const toggleFavorite = (toolId) => {
+    setFavoriteTools(prev => {
+      const updated = prev.includes(toolId) 
+        ? prev.filter(id => id !== toolId) 
+        : [...prev, toolId];
+      localStorage.setItem('pdfxpert-favorite-tools', JSON.stringify(updated));
+      return updated;
+    });
   };
 
   const fetchHistory = async () => {
@@ -331,7 +1032,7 @@ export default function PDFMasterDashboard() {
 
   // Dynamically generate thumbnails for PDF merge view
   useEffect(() => {
-    if (currentView === 'tool-merge' && window.pdfjsLib && selectedFiles.length > 0) {
+    if (currentView === 'tool-merge' && (pdfjsLoaded || window.pdfjsLib) && selectedFiles.length > 0) {
       selectedFiles.forEach((file) => {
         const fileKey = `${file.name}_${file.size}`;
         if (!pdfThumbnails[fileKey]) {
@@ -359,16 +1060,55 @@ export default function PDFMasterDashboard() {
         }
       });
     }
-  }, [selectedFiles, currentView, pdfThumbnails]);
+  }, [selectedFiles, currentView, pdfThumbnails, pdfjsLoaded]);
 
-  // Dynamically generate ALL pages thumbnails for PDF split & rotate view
+  // Cleanup and generate temporary URL for watermark image preview
   useEffect(() => {
-    if ((currentView === 'tool-split' || currentView === 'tool-rotate') && window.pdfjsLib && selectedFiles.length > 0) {
+    if (!watermarkImage) {
+      setWatermarkPreviewUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(watermarkImage);
+    setWatermarkPreviewUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [watermarkImage]);
+
+  // Dynamically generate ALL pages thumbnails for PDF split, rotate, redact, edit & rearrange view
+  useEffect(() => {
+    if ((currentView === 'tool-split' || currentView === 'tool-rotate' || currentView === 'tool-redact' || currentView === 'tool-rearrange' || currentView === 'tool-edit' || currentView === 'tool-remove-pages' || currentView === 'tool-extract-pages' || currentView === 'tool-extract' || currentView === 'tool-compress' || currentView === 'tool-repair' || ['tool-pdf-to-word', 'tool-pdf-to-powerpoint', 'tool-pdf-to-excel', 'tool-pdf-to-pdfa', 'pdf-to-image', 'tool-watermark', 'tool-page-numbers', 'tool-crop', 'tool-pdf-forms', 'tool-sign', 'tool-protect', 'tool-unlock', 'tool-compare', 'tool-translate', 'tool-summarize', 'tool-extract', 'tool-chat'].includes(currentView)) && (pdfjsLoaded || window.pdfjsLib) && selectedFiles.length > 0) {
       const generateAllPages = async () => {
         if (currentView === 'tool-split') setSplitPdfPages([]);
         if (currentView === 'tool-rotate') setRotatePdfPages([]);
+        if (currentView === 'tool-redact') setRedactPages([]);
+        if (currentView === 'tool-compress') setCompressPdfPages([]);
+        if (currentView === 'tool-repair') setRepairPdfPages([]);
+        if (['tool-pdf-to-word', 'tool-pdf-to-powerpoint', 'tool-pdf-to-excel', 'tool-pdf-to-pdfa', 'pdf-to-image', 'tool-watermark', 'tool-page-numbers', 'tool-crop', 'tool-pdf-forms', 'tool-sign', 'tool-protect', 'tool-unlock', 'tool-compare', 'tool-translate', 'tool-summarize', 'tool-extract', 'tool-chat'].includes(currentView)) setConvertFromPdfPages([]);
+        if (currentView === 'tool-remove-pages') {
+          setRemovePdfPages([]);
+          setRemoveSelectedPages(new Set());
+        }
+        if (currentView === 'tool-extract-pages') {
+          setExtractPdfPages([]);
+          setExtractSelectedPages(new Set());
+        }
+        if (currentView === 'tool-extract') {
+          setExtractTextPages([]);
+          setExtractTextSelectedPages(new Set());
+        }
+        if (currentView === 'tool-edit') {
+          setEditPages([]);
+          setEditActivePage(1);
+          setEditAnnotations({});
+        }
+        if (currentView === 'tool-rearrange') {
+          setRearrangePdfPages([]);
+          setRearrangePageOrder([]);
+          setRearrangePageRotations({});
+        }
         try {
-          const file = selectedFiles[0];
+          const file = (currentView === 'tool-compress' && compressMode === 'individual') ? (selectedFiles[activeIndividualIndex] || selectedFiles[0]) : selectedFiles[0];
           const arrayBuffer = await file.arrayBuffer();
           const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
           const numPages = pdf.numPages;
@@ -380,19 +1120,87 @@ export default function PDFMasterDashboard() {
             for (let i = 1; i <= numPages; i++) allSelected.add(i);
             setSplitSelectedPages(allSelected);
           }
+          if (currentView === 'tool-rearrange') {
+            const initialOrder = [];
+            for (let i = 1; i <= numPages; i++) {
+              initialOrder.push({ pageNum: i, id: `page-${i}-${Date.now()}-${Math.random()}` });
+            }
+            setRearrangePageOrder(initialOrder);
+          }
 
+          const initialEditAnnotations = {};
           for (let i = 1; i <= numPages; i++) {
             const page = await pdf.getPage(i);
-            const viewport = page.getViewport({ scale: 0.3 }); // smaller scale for speed
+            const scale = (currentView === 'tool-redact' || currentView === 'tool-edit') ? 1.5 : 0.3; // Higher res for redact and edit
+            const viewport = page.getViewport({ scale });
             const canvas = document.createElement('canvas');
             const context = canvas.getContext('2d');
             canvas.height = viewport.height;
             canvas.width = viewport.width;
             await page.render({ canvasContext: context, viewport }).promise;
             pages.push({ pageNum: i, dataUrl: canvas.toDataURL('image/png') });
+
+            if (currentView === 'tool-edit') {
+              try {
+                const textContent = await page.getTextContent();
+                const textItems = textContent.items || [];
+                const pageAnnots = [];
+                textItems.forEach((item, idx) => {
+                  if (!item.str || item.str.trim() === '') return;
+
+                  const [vx, vy] = viewport.convertToViewportPoint(item.transform[4], item.transform[5]);
+                  const itemWidthPx = item.width * scale;
+                  const itemHeightPx = (item.height || 12) * scale;
+
+                  const pctX = (vx / viewport.width) * 100;
+                  const pctY = ((vy - itemHeightPx) / viewport.height) * 100;
+                  const pctWidth = (itemWidthPx / viewport.width) * 100;
+                  const pctHeight = (itemHeightPx / viewport.height) * 100;
+
+                  pageAnnots.push({
+                    id: `orig-${i}-${idx}-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+                    type: 'text',
+                    text: item.str,
+                    x: pctX,
+                    y: pctY,
+                    width: pctWidth || 10,
+                    height: pctHeight || 3,
+                    fontSize: item.height || 12,
+                    fontFamily: 'Helvetica',
+                    color: '#000000',
+                    isBold: false,
+                    isItalic: false,
+                    isOriginalText: true,
+                    originalBounds: {
+                      x: item.transform[4],
+                      y: item.transform[5],
+                      width: item.width,
+                      height: item.height || 12
+                    }
+                  });
+                });
+                initialEditAnnotations[i] = pageAnnots;
+              } catch (err) {
+                console.error('Failed to extract text content for page ' + i, err);
+              }
+            }
             
-            if (currentView === 'tool-split') setSplitPdfPages([...pages]);
-            if (currentView === 'tool-rotate') setRotatePdfPages([...pages]);
+          }
+          
+          if (currentView === 'tool-split') setSplitPdfPages(pages);
+          if (currentView === 'tool-rotate') setRotatePdfPages(pages);
+          if (currentView === 'tool-redact') setRedactPages(pages);
+          if (currentView === 'tool-compress') setCompressPdfPages(pages);
+          if (currentView === 'tool-repair') setRepairPdfPages(pages);
+          if (['tool-pdf-to-word', 'tool-pdf-to-powerpoint', 'tool-pdf-to-excel', 'tool-pdf-to-pdfa', 'pdf-to-image', 'tool-watermark', 'tool-page-numbers', 'tool-crop', 'tool-pdf-forms', 'tool-sign', 'tool-protect', 'tool-unlock', 'tool-compare', 'tool-translate', 'tool-summarize', 'tool-extract', 'tool-chat'].includes(currentView)) setConvertFromPdfPages(pages);
+          if (currentView === 'tool-edit') setEditPages(pages);
+          if (currentView === 'tool-rearrange') setRearrangePdfPages(pages);
+          if (currentView === 'tool-remove-pages') setRemovePdfPages(pages);
+          if (currentView === 'tool-extract-pages') setExtractPdfPages(pages);
+          if (currentView === 'tool-extract') setExtractTextPages(pages);
+          
+          if (currentView === 'tool-edit') {
+            setEditAnnotations(initialEditAnnotations);
           }
         } catch (e) {
           console.error(`Failed to generate pages for ${currentView}`, e);
@@ -400,7 +1208,27 @@ export default function PDFMasterDashboard() {
       };
       generateAllPages();
     }
-  }, [selectedFiles, currentView]);
+  }, [selectedFiles, currentView, pdfjsLoaded, activeIndividualIndex, compressMode]);
+
+  const handleRearrangeDragStart = (e, index) => {
+    e.dataTransfer.setData('text/plain', index.toString());
+  };
+
+  const handleRearrangeDrop = (e, targetIndex) => {
+    e.preventDefault();
+    const sourceIndexStr = e.dataTransfer.getData('text/plain');
+    if (!sourceIndexStr) return;
+    const sourceIndex = parseInt(sourceIndexStr, 10);
+    if (isNaN(sourceIndex) || sourceIndex === targetIndex) return;
+
+    setRearrangePageOrder(prev => {
+      const result = Array.from(prev);
+      const [removed] = result.splice(sourceIndex, 1);
+      result.splice(targetIndex, 0, removed);
+      return result;
+    });
+  };
+
 
   const toggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
@@ -425,10 +1253,656 @@ export default function PDFMasterDashboard() {
     }
   };
 
+  // Interactive Redact Handlers
+  const handleRedactMouseDown = (e) => {
+    if (!redactContainerRef.current) return;
+    const rect = redactContainerRef.current.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setIsDrawingRedact(true);
+    redactStartPosRef.current = { x, y };
+    
+    const newBox = { x, y, width: 0, height: 0, id: Date.now() + '_' + Math.random().toString(36).substr(2, 9) };
+    setCurrentRedactBox(newBox);
+    currentRedactBoxRef.current = newBox;
+  };
+
+  const handleRedactMouseMove = (e) => {
+    if (!isDrawingRedact || !redactContainerRef.current || !currentRedactBoxRef.current) return;
+    const rect = redactContainerRef.current.getBoundingClientRect();
+    const currentX = ((e.clientX - rect.left) / rect.width) * 100;
+    const currentY = ((e.clientY - rect.top) / rect.height) * 100;
+    
+    const startPos = redactStartPosRef.current;
+    const updatedBox = {
+      ...currentRedactBoxRef.current,
+      x: Math.min(startPos.x, currentX),
+      y: Math.min(startPos.y, currentY),
+      width: Math.abs(currentX - startPos.x),
+      height: Math.abs(currentY - startPos.y)
+    };
+    
+    setCurrentRedactBox(updatedBox);
+    currentRedactBoxRef.current = updatedBox;
+  };
+
+  const handleRedactMouseUp = () => {
+    const finalBox = currentRedactBoxRef.current;
+    if (isDrawingRedact && finalBox && finalBox.width > 1 && finalBox.height > 1) {
+      setRedactBoxes(prev => {
+        const pageBoxes = prev[redactActivePage] || [];
+        if (pageBoxes.some(b => b.id === finalBox.id)) return prev;
+        return {
+          ...prev,
+          [redactActivePage]: [...pageBoxes, finalBox]
+        };
+      });
+    }
+    setIsDrawingRedact(false);
+    setCurrentRedactBox(null);
+    currentRedactBoxRef.current = null;
+  };
+
+  // Interactive Edit PDF Canvas Handlers
+  const handlePageMouseDown = (e, pageNum) => {
+    setEditActivePage(pageNum);
+
+    if (editToolMode === 'select') {
+      if (e.target.id === `edit-page-container-${pageNum}` || e.target.tagName === 'IMG') {
+        setSelectedAnnotationId(null);
+      }
+      return;
+    }
+
+    const container = document.getElementById(`edit-page-container-${pageNum}`);
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const coords = {
+      x: ((e.clientX - rect.left) / rect.width) * 100,
+      y: ((e.clientY - rect.top) / rect.height) * 100
+    };
+
+    if (editToolMode === 'text') {
+      const newAnnot = {
+        id: `annot-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        type: 'text',
+        text: 'Type text here...',
+        x: coords.x,
+        y: coords.y,
+        fontSize: editFontSize,
+        color: editTextColor,
+        fontFamily: editTextFontFamily,
+        isBold: false,
+        isItalic: false
+      };
+      setEditAnnotations(prev => ({
+        ...prev,
+        [pageNum]: [...(prev[pageNum] || []), newAnnot]
+      }));
+      setEditToolMode('select');
+      setSelectedAnnotationId(newAnnot.id);
+      return;
+    }
+
+    if (editToolMode === 'draw') {
+      setIsDrawing(true);
+      setCurrentDrawingPoints([coords]);
+      return;
+    }
+
+    if (['rectangle', 'circle', 'line', 'arrow', 'highlight', 'whiteout'].includes(editToolMode)) {
+      setIsDrawingShape(true);
+      setShapeStartPos(coords);
+      
+      if (editToolMode === 'line' || editToolMode === 'arrow') {
+        setCurrentShape({
+          type: 'shape',
+          shapeType: editToolMode,
+          x1: coords.x,
+          y1: coords.y,
+          x2: coords.x,
+          y2: coords.y,
+          color: editTextColor,
+          strokeWidth: editStrokeWidth,
+          opacity: editOpacity
+        });
+      } else {
+        setCurrentShape({
+          type: 'shape',
+          shapeType: editToolMode,
+          x: coords.x,
+          y: coords.y,
+          width: 0,
+          height: 0,
+          color: editTextColor,
+          fillColor: editFillColor,
+          strokeWidth: editStrokeWidth,
+          opacity: editOpacity
+        });
+      }
+    }
+  };
+
+  const handlePageMouseMove = (e, pageNum) => {
+    if (editToolMode === 'select') return;
+    const container = document.getElementById(`edit-page-container-${pageNum}`);
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const coords = {
+      x: ((e.clientX - rect.left) / rect.width) * 100,
+      y: ((e.clientY - rect.top) / rect.height) * 100
+    };
+
+    if (editToolMode === 'draw' && isDrawing) {
+      setCurrentDrawingPoints(prev => [...prev, coords]);
+      return;
+    }
+
+    if (isDrawingShape && currentShape) {
+      if (currentShape.shapeType === 'line' || currentShape.shapeType === 'arrow') {
+        setCurrentShape(prev => ({
+          ...prev,
+          x2: coords.x,
+          y2: coords.y
+        }));
+      } else {
+        const x = Math.min(shapeStartPos.x, coords.x);
+        const y = Math.min(shapeStartPos.y, coords.y);
+        const width = Math.abs(coords.x - shapeStartPos.x);
+        const height = Math.abs(coords.y - shapeStartPos.y);
+        
+        setCurrentShape(prev => ({
+          ...prev,
+          x,
+          y,
+          width: Math.max(0.5, width),
+          height: Math.max(0.5, height)
+        }));
+      }
+    }
+  };
+
+  const handlePageMouseUp = (e, pageNum) => {
+    if (editToolMode === 'draw' && isDrawing) {
+      setIsDrawing(false);
+      if (currentDrawingPoints.length > 1) {
+        const newAnnot = {
+          id: `annot-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          type: 'drawing',
+          points: currentDrawingPoints,
+          color: editTextColor,
+          strokeWidth: editStrokeWidth,
+          opacity: editOpacity
+        };
+        setEditAnnotations(prev => ({
+          ...prev,
+          [pageNum]: [...(prev[pageNum] || []), newAnnot]
+        }));
+        setEditToolMode('select');
+        setSelectedAnnotationId(newAnnot.id);
+      }
+      setCurrentDrawingPoints([]);
+      return;
+    }
+
+    if (isDrawingShape && currentShape) {
+      setIsDrawingShape(false);
+      const isValid = currentShape.shapeType === 'line' || currentShape.shapeType === 'arrow'
+        ? (Math.abs(currentShape.x2 - currentShape.x1) > 1 || Math.abs(currentShape.y2 - currentShape.y1) > 1)
+        : (currentShape.width > 1 && currentShape.height > 1);
+
+      if (isValid) {
+        const newAnnot = {
+          id: `annot-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          ...currentShape
+        };
+        setEditAnnotations(prev => ({
+          ...prev,
+          [pageNum]: [...(prev[pageNum] || []), newAnnot]
+        }));
+        setEditToolMode('select');
+        setSelectedAnnotationId(newAnnot.id);
+      }
+      setCurrentShape(null);
+    }
+  };
+
+  const handleAnnotMouseDown = (e, annot, pageNum) => {
+    if (editToolMode !== 'select') return;
+    e.stopPropagation();
+    setSelectedAnnotationId(annot.id);
+    
+    const container = document.getElementById(`edit-page-container-${pageNum}`);
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    
+    if (annot.type === 'shape' && (annot.shapeType === 'line' || annot.shapeType === 'arrow')) {
+      const initialX1 = annot.x1;
+      const initialY1 = annot.y1;
+      const initialX2 = annot.x2;
+      const initialY2 = annot.y2;
+      
+      const handleMouseMove = (moveEvent) => {
+        const deltaX = ((moveEvent.clientX - startX) / rect.width) * 100;
+        const deltaY = ((moveEvent.clientY - startY) / rect.height) * 100;
+        
+        setEditAnnotations(prev => {
+          const pageAnnots = prev[pageNum] || [];
+          return {
+            ...prev,
+            [pageNum]: pageAnnots.map(a => {
+              if (a.id === annot.id) {
+                return {
+                  ...a,
+                  x1: Math.max(0, Math.min(100, initialX1 + deltaX)),
+                  y1: Math.max(0, Math.min(100, initialY1 + deltaY)),
+                  x2: Math.max(0, Math.min(100, initialX2 + deltaX)),
+                  y2: Math.max(0, Math.min(100, initialY2 + deltaY))
+                };
+              }
+              return a;
+            })
+          };
+        });
+      };
+      
+      const handleMouseUp = () => {
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+      };
+      
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    } else if (annot.type === 'drawing') {
+      const initialPoints = annot.points.map(p => ({ ...p }));
+      
+      const handleMouseMove = (moveEvent) => {
+        const deltaX = ((moveEvent.clientX - startX) / rect.width) * 100;
+        const deltaY = ((moveEvent.clientY - startY) / rect.height) * 100;
+        
+        setEditAnnotations(prev => {
+          const pageAnnots = prev[pageNum] || [];
+          return {
+            ...prev,
+            [pageNum]: pageAnnots.map(a => {
+              if (a.id === annot.id) {
+                return {
+                  ...a,
+                  points: initialPoints.map(p => ({
+                    x: Math.max(0, Math.min(100, p.x + deltaX)),
+                    y: Math.max(0, Math.min(100, p.y + deltaY))
+                  }))
+                };
+              }
+              return a;
+            })
+          };
+        });
+      };
+      
+      const handleMouseUp = () => {
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+      };
+      
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    } else {
+      const initialX = annot.x;
+      const initialY = annot.y;
+      const annotW = annot.width || 0;
+      const annotH = annot.height || 0;
+      
+      const handleMouseMove = (moveEvent) => {
+        const deltaX = ((moveEvent.clientX - startX) / rect.width) * 100;
+        const deltaY = ((moveEvent.clientY - startY) / rect.height) * 100;
+        
+        setEditAnnotations(prev => {
+          const pageAnnots = prev[pageNum] || [];
+          return {
+            ...prev,
+            [pageNum]: pageAnnots.map(a => {
+              if (a.id === annot.id) {
+                return {
+                  ...a,
+                  x: Math.max(0, Math.min(100 - annotW, initialX + deltaX)),
+                  y: Math.max(0, Math.min(100 - annotH, initialY + deltaY))
+                };
+              }
+              return a;
+            })
+          };
+        });
+      };
+      
+      const handleMouseUp = () => {
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+      };
+      
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+    }
+  };
+
+  const handleResizeMouseDown = (e, annot, handleType, pageNum) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const container = document.getElementById(`edit-page-container-${pageNum}`);
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const initialX = annot.x;
+    const initialY = annot.y;
+    const initialW = annot.width || 10;
+    const initialH = annot.height || 10;
+
+    const handleMouseMove = (moveEvent) => {
+      const deltaX = ((moveEvent.clientX - startX) / rect.width) * 100;
+      const deltaY = ((moveEvent.clientY - startY) / rect.height) * 100;
+
+      setEditAnnotations(prev => {
+        const pageAnnots = prev[pageNum] || [];
+        return {
+          ...prev,
+          [pageNum]: pageAnnots.map(a => {
+            if (a.id === annot.id) {
+              let newX = a.x;
+              let newY = a.y;
+              let newW = a.width;
+              let newH = a.height;
+
+              if (handleType.includes('e')) {
+                newW = Math.max(2, initialW + deltaX);
+              }
+              if (handleType.includes('s')) {
+                newH = Math.max(2, initialH + deltaY);
+              }
+              if (handleType.includes('w')) {
+                const proposedW = initialW - deltaX;
+                if (proposedW > 2) {
+                  newW = proposedW;
+                  newX = initialX + deltaX;
+                }
+              }
+              if (handleType.includes('n')) {
+                const proposedH = initialH - deltaY;
+                if (proposedH > 2) {
+                  newH = proposedH;
+                  newY = initialY + deltaY;
+                }
+              }
+
+              return { ...a, x: newX, y: newY, width: newW, height: newH };
+            }
+            return a;
+          })
+        };
+      });
+    };
+
+    const handleMouseUp = () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  };
+
+  const handleLineEndpointMouseDown = (e, annot, endpointType, pageNum) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const container = document.getElementById(`edit-page-container-${pageNum}`);
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const initialX = endpointType === 'start' ? annot.x1 : annot.x2;
+    const initialY = endpointType === 'start' ? annot.y1 : annot.y2;
+
+    const handleMouseMove = (moveEvent) => {
+      const deltaX = ((moveEvent.clientX - startX) / rect.width) * 100;
+      const deltaY = ((moveEvent.clientY - startY) / rect.height) * 100;
+
+      setEditAnnotations(prev => {
+        const pageAnnots = prev[pageNum] || [];
+        return {
+          ...prev,
+          [pageNum]: pageAnnots.map(a => {
+            if (a.id === annot.id) {
+              if (endpointType === 'start') {
+                return {
+                  ...a,
+                  x1: Math.max(0, Math.min(100, initialX + deltaX)),
+                  y1: Math.max(0, Math.min(100, initialY + deltaY))
+                };
+              } else {
+                return {
+                  ...a,
+                  x2: Math.max(0, Math.min(100, initialX + deltaX)),
+                  y2: Math.max(0, Math.min(100, initialY + deltaY))
+                };
+              }
+            }
+            return a;
+          })
+        };
+      });
+    };
+
+    const handleMouseUp = () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+  };
+
+  const handleMainScroll = (e) => {
+    const container = e.target;
+    let closestPageNum = 1;
+    let minDiff = Infinity;
+    const containerCenter = container.getBoundingClientRect().top + container.clientHeight / 2;
+    
+    editPages.forEach(page => {
+      const pageEl = document.getElementById(`edit-page-container-${page.pageNum}`);
+      if (pageEl) {
+        const rect = pageEl.getBoundingClientRect();
+        const pageCenter = rect.top + rect.height / 2;
+        const diff = Math.abs(containerCenter - pageCenter);
+        if (diff < minDiff) {
+          minDiff = diff;
+          closestPageNum = page.pageNum;
+        }
+      }
+    });
+    setEditActivePage(closestPageNum);
+  };
+
+  const updateAnnotationText = (id, text, pageNum) => {
+    setEditAnnotations(prev => {
+      const pageAnnots = prev[pageNum] || [];
+      return {
+        ...prev,
+        [pageNum]: pageAnnots.map(a => a.id === id ? { ...a, text } : a)
+      };
+    });
+  };
+
+  const updateAnnotationStyle = (id, key, value, pageNum) => {
+    setEditAnnotations(prev => {
+      const pageAnnots = prev[pageNum] || [];
+      return {
+        ...prev,
+        [pageNum]: pageAnnots.map(a => a.id === id ? { ...a, [key]: value } : a)
+      };
+    });
+  };
+
+  const handleEditKeyDown = (e) => {
+    // If the user is typing in an input/textarea, ignore key events for copy/paste/delete
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selectedAnnotationId) {
+      deleteAnnotation(selectedAnnotationId);
+    }
+    
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && selectedAnnotationId) {
+      // Find and copy selected annotation
+      let annotToCopy = null;
+      for (const pageNum in editAnnotations) {
+        annotToCopy = editAnnotations[pageNum].find(a => a.id === selectedAnnotationId);
+        if (annotToCopy) break;
+      }
+      if (annotToCopy) {
+        setClipboardAnnot(annotToCopy);
+        triggerToast('Element copied.', 'success');
+      }
+    }
+    
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && clipboardAnnot) {
+      // Paste annotation with a slight offset
+      const newAnnot = {
+        ...clipboardAnnot,
+        id: `annot-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        x: clipboardAnnot.x + 2,
+        y: clipboardAnnot.y + 2
+      };
+      setEditAnnotations(prev => ({
+        ...prev,
+        [editActivePage]: [...(prev[editActivePage] || []), newAnnot]
+      }));
+      setEditToolMode('select');
+      setSelectedAnnotationId(newAnnot.id);
+    }
+  };
+
+  const deleteAnnotation = (id) => {
+    setEditAnnotations(prev => {
+      const updated = {};
+      for (const pageNum in prev) {
+        updated[pageNum] = prev[pageNum].map(a => {
+          if (a.id === id) {
+            if (a.isOriginalText) {
+              return { ...a, isDeleted: true, text: '' };
+            }
+            return null;
+          }
+          return a;
+        }).filter(Boolean);
+      }
+      return updated;
+    });
+    if (selectedAnnotationId === id) {
+      setSelectedAnnotationId(null);
+    }
+  };
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const base64Data = event.target.result;
+      
+      const newAnnot = {
+        id: `annot-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        type: 'image',
+        dataUrl: base64Data,
+        x: 30,
+        y: 30,
+        width: 30,
+        height: 30,
+        opacity: 1.0
+      };
+      
+      setEditAnnotations(prev => ({
+        ...prev,
+        [editActivePage]: [...(prev[editActivePage] || []), newAnnot]
+      }));
+      setEditToolMode('select');
+      setSelectedAnnotationId(newAnnot.id);
+      triggerToast('Image uploaded! You can drag and resize it.', 'success');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const spawnTextAnnotation = (pageNum) => {
+    const targetPage = pageNum || editActivePage || 1;
+    const newAnnot = {
+      id: `annot-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      type: 'text',
+      text: 'Double click to edit',
+      x: 35,
+      y: 35,
+      width: 30,
+      height: 8,
+      fontSize: editFontSize,
+      color: editTextColor,
+      fontFamily: editTextFontFamily,
+      isBold: false,
+      isItalic: false
+    };
+    setEditAnnotations(prev => ({
+      ...prev,
+      [targetPage]: [...(prev[targetPage] || []), newAnnot]
+    }));
+    setEditToolMode('select');
+    setSelectedAnnotationId(newAnnot.id);
+  };
+
+  const spawnShapeAnnotation = (shapeType, pageNum) => {
+    const targetPage = pageNum || editActivePage || 1;
+    let newAnnot;
+    if (shapeType === 'line' || shapeType === 'arrow') {
+      newAnnot = {
+        id: `annot-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        type: 'shape',
+        shapeType,
+        x1: 30,
+        y1: 45,
+        x2: 70,
+        y2: 45,
+        color: editTextColor,
+        strokeWidth: editStrokeWidth,
+        opacity: editOpacity
+      };
+    } else {
+      newAnnot = {
+        id: `annot-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        type: 'shape',
+        shapeType,
+        x: 35,
+        y: 35,
+        width: 30,
+        height: 20,
+        color: editTextColor,
+        fillColor: editFillColor,
+        strokeWidth: editStrokeWidth,
+        opacity: editOpacity
+      };
+    }
+    setEditAnnotations(prev => ({
+      ...prev,
+      [targetPage]: [...(prev[targetPage] || []), newAnnot]
+    }));
+    setEditToolMode('select');
+    setSelectedAnnotationId(newAnnot.id);
+  };
+
   const handleDrop = (e) => {
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
+    
+    // Ignore internal sorting drops to prevent duplicating files
+    if (draggedFileIndex !== null) return;
+
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const newFiles = Array.from(e.dataTransfer.files);
       const isMultiTool = ['tool-merge', 'tool-images-to-pdf', 'tool-compare', 'tool-compress'].includes(currentView);
@@ -499,6 +1973,9 @@ export default function PDFMasterDashboard() {
     const updated = [...selectedFiles];
     updated.splice(index, 1);
     setSelectedFiles(updated);
+    if (activeIndividualIndex >= updated.length) {
+      setActiveIndividualIndex(Math.max(0, updated.length - 1));
+    }
   };
 
   // Reset tool inputs
@@ -516,6 +1993,7 @@ export default function PDFMasterDashboard() {
     setCompressMode('all');
     setActiveIndividualIndex(0);
     setIndividualRatios({});
+    setCompressPdfPages([]);
     setRotateMode('global');
     setRotateCustomRanges('');
     setIndividualRotations({});
@@ -528,6 +2006,7 @@ export default function PDFMasterDashboard() {
     setPageNumberColor('#000000');
     setPageNumberPageRange('all');
     setPageNumberCustomRange('');
+    setPageNumberCustomRangeVal('');
     setPageNumberMargin('30');
     setWordToPdfMerge(false);
     setWordToPdfPageRange('all');
@@ -548,6 +2027,34 @@ export default function PDFMasterDashboard() {
     setExtractEmails(false);
     setExtractPhones(false);
     setExtractLinks(false);
+    setRemovePagesRange('');
+    setExtractPagesRange('');
+    setExtractPagesMode('selected');
+    setScanSource('webcam');
+    setScanResolution('300');
+    setScanColorMode('color');
+    setRepairLevel('standard');
+    setRepairRebuildCatalog(true);
+    setRepairPdfPages([]);
+    setConvertFromPdfPages([]);
+    setCropMarginTop(20);
+    setCropMarginBottom(20);
+    setCropMarginLeft(20);
+    setCropMarginRight(20);
+    setEditTextContent('');
+    setEditFontSize(14);
+    setEditPages([]);
+    setEditAnnotations({});
+    setEditActivePage(1);
+    setSelectedAnnotationId(null);
+    setFormFieldType('text');
+    setFormFieldName('');
+    setSignType('text');
+    setSignText('Your Signature');
+    setSignColor('#000000');
+    setChatInput('');
+    setWordsToRedactVal('');
+    setSplitRangesVal('');
     setChatHistory([
       { role: 'model', content: 'Hello! I have loaded your PDF context. Ask me anything about the document!' }
     ]);
@@ -571,7 +2078,7 @@ export default function PDFMasterDashboard() {
     const formData = new FormData();
     const endpoint = getEndpointForView(currentView);
 
-    if (['tool-merge', 'tool-images-to-pdf', 'tool-word-to-pdf', 'tool-powerpoint-to-pdf', 'tool-excel-to-pdf', 'tool-html-to-pdf', 'tool-pdf-to-word', 'tool-pdf-to-powerpoint', 'tool-pdf-to-excel', 'tool-pdf-to-pdfa'].includes(currentView)) {
+    if (['tool-merge', 'tool-images-to-pdf', 'tool-scan-to-pdf', 'tool-word-to-pdf', 'tool-powerpoint-to-pdf', 'tool-excel-to-pdf', 'tool-html-to-pdf', 'tool-pdf-to-word', 'tool-pdf-to-powerpoint', 'tool-pdf-to-excel', 'tool-pdf-to-pdfa'].includes(currentView)) {
       selectedFiles.forEach((file) => {
         formData.append('files', file);
       });
@@ -723,6 +2230,7 @@ export default function PDFMasterDashboard() {
     } else if (currentView === 'tool-unlock' || currentView === 'tool-protect') {
       const mode = currentView === 'tool-protect' ? 'protect' : 'unlock';
       formData.append('securityMode', mode);
+      if (mode === 'protect') formData.append('protectPassword', protectPassword);
       if (mode === 'unlock') {
         if (!isSmartUnlock) {
           formData.append('unlockPassword', unlockPassword);
@@ -736,6 +2244,15 @@ export default function PDFMasterDashboard() {
         formData.append('restrictModifying', restrictModifying);
         setProcessingStatus('Encrypting PDF document...');
       }
+    } else if (currentView === 'tool-redact') {
+      formData.append('wordsToRedact', wordsToRedact);
+      formData.append('redactBoxes', JSON.stringify(redactBoxes));
+      setProcessingStatus('Redacting sensitive keywords and spatial coordinates...');
+    } else if (currentView === 'tool-rearrange') {
+      const orderNums = rearrangePageOrder.map(p => p.pageNum);
+      formData.append('pageOrder', JSON.stringify(orderNums));
+      formData.append('pageRotations', JSON.stringify(rearrangePageRotations));
+      setProcessingStatus('Rearranging and processing PDF pages...');
     } else if (currentView === 'tool-compare') {
       setProcessingStatus('Synthesizing textual variances...');
     } else if (currentView === 'tool-extract') {
@@ -744,7 +2261,43 @@ export default function PDFMasterDashboard() {
       formData.append('extractEmails', extractEmails ? 'true' : 'false');
       formData.append('extractPhones', extractPhones ? 'true' : 'false');
       formData.append('extractLinks', extractLinks ? 'true' : 'false');
+      formData.append('pages', extractTextRangeMode === 'selected' ? extractTextRange : '');
       setProcessingStatus('Extracting requested text data...');
+    } else if (currentView === 'tool-remove-pages') {
+      formData.append('pagesToRemove', removePagesRange);
+      setProcessingStatus('Deleting specified pages from the PDF...');
+    } else if (currentView === 'tool-extract-pages') {
+      formData.append('mode', extractPagesMode);
+      formData.append('pagesToExtract', extractPagesRange);
+      setProcessingStatus('Extracting specified pages...');
+    } else if (currentView === 'tool-scan-to-pdf') {
+      formData.append('source', scanSource);
+      formData.append('resolution', scanResolution);
+      formData.append('colorMode', scanColorMode);
+      formData.append('ocrSearchable', scanOcrSearchable ? 'true' : 'false');
+      setProcessingStatus('Compiling scanner/camera captures into PDF...');
+    } else if (currentView === 'tool-repair') {
+      formData.append('repairLevel', repairLevel);
+      formData.append('rebuildCatalog', repairRebuildCatalog ? 'true' : 'false');
+      setProcessingStatus('Repairing damaged file structures...');
+    } else if (currentView === 'tool-crop') {
+      formData.append('marginTop', cropMarginTop);
+      formData.append('marginBottom', cropMarginBottom);
+      formData.append('marginLeft', cropMarginLeft);
+      formData.append('marginRight', cropMarginRight);
+      setProcessingStatus('Applying crop margins...');
+    } else if (currentView === 'tool-edit') {
+      formData.append('editAnnotations', JSON.stringify(editAnnotations));
+      setProcessingStatus('Baking text annotations and shape layers...');
+    } else if (currentView === 'tool-pdf-forms') {
+      formData.append('fieldType', formFieldType);
+      formData.append('fieldName', formFieldName);
+      setProcessingStatus('Adding interactive form fields...');
+    } else if (currentView === 'tool-sign') {
+      formData.append('signType', signType);
+      formData.append('signText', signText);
+      formData.append('signColor', signColor);
+      setProcessingStatus('Electronically signing PDF...');
     }
 
     try {
@@ -835,11 +2388,12 @@ export default function PDFMasterDashboard() {
     }
   };
 
-  const sendChatMessage = async () => {
-    if (!chatMessage.trim()) return;
+  const sendChatMessage = async (msg) => {
+    const messageText = typeof msg === 'string' ? msg : chatInput;
+    if (!messageText.trim()) return;
     
-    const userQuery = chatMessage;
-    setChatMessage('');
+    const userQuery = messageText;
+    setChatInput('');
     
     // Add user query to view
     const updatedHistory = [...chatHistory, { role: 'user', content: userQuery }];
@@ -955,6 +2509,7 @@ export default function PDFMasterDashboard() {
   // Helper mapping views to local Express endpoint routes
   const getEndpointForView = (view) => {
     switch (view) {
+      case 'tool-rearrange': return '/api/pdf/rearrange';
       case 'tool-split': return '/api/pdf/split';
       case 'tool-merge': return '/api/pdf/merge';
       case 'tool-compress': return '/api/pdf/compress';
@@ -977,6 +2532,15 @@ export default function PDFMasterDashboard() {
       case 'tool-pdf-to-excel': return '/api/pdf/pdf-to-excel';
       case 'tool-pdf-to-pdfa': return '/api/pdf/pdf-to-pdfa';
       case 'tool-protect': return '/api/pdf/unlock'; // Shared endpoint
+      case 'tool-redact': return '/api/pdf/redact';
+      case 'tool-remove-pages': return '/api/pdf/remove-pages';
+      case 'tool-extract-pages': return '/api/pdf/extract-pages';
+      case 'tool-scan-to-pdf': return '/api/pdf/scan-to-pdf';
+      case 'tool-repair': return '/api/pdf/repair';
+      case 'tool-crop': return '/api/pdf/crop';
+      case 'tool-edit': return '/api/pdf/edit';
+      case 'tool-pdf-forms': return '/api/pdf/pdf-forms';
+      case 'tool-sign': return '/api/pdf/sign';
       default: return '';
     }
   };
@@ -986,19 +2550,29 @@ export default function PDFMasterDashboard() {
     { id: 'compress', name: 'Compress PDF', desc: 'Reduce the size of your PDF while maintaining optimal resolution.', icon: <Contrast />, color: 'compress', isAi: false, category: 'OPTIMIZE PDF' },
     { id: 'merge', name: 'Merge PDF', desc: 'Combine multiple PDF documents into a single professional file.', icon: <Layers />, color: 'merge', isAi: false, category: 'ORGANIZE PDF' },
     { id: 'split', name: 'Split PDF', desc: 'Extract custom page ranges or separate every single page into individual files.', icon: <Scissors />, color: 'split', isAi: false, category: 'ORGANIZE PDF' },
+    { id: 'rearrange', name: 'Rearrange PDF', desc: 'Rearrange, rotate or delete pages of a PDF document visually.', icon: <Layout />, color: 'split', isAi: false, category: 'ORGANIZE PDF' },
+    { id: 'remove-pages', name: 'Remove Pages', desc: 'Delete specific pages from your PDF file visually or by page ranges.', icon: <Trash2 />, color: 'split', isAi: false, category: 'ORGANIZE PDF' },
+    { id: 'extract-pages', name: 'Extract Pages', desc: 'Extract specific pages from your PDF file into a new document.', icon: <Copy />, color: 'split', isAi: false, category: 'ORGANIZE PDF' },
+    { id: 'scan-to-pdf', name: 'Scan to PDF', desc: 'Scan papers or images using your webcam or scanner and compile them to PDF.', icon: <Eye />, color: 'split', isAi: false, category: 'ORGANIZE PDF' },
     { id: 'ai-chat', name: 'AI PDF Chat', desc: 'Engage in conversational intelligence directly with your document text.', icon: <Sparkles />, color: 'ai', isAi: true, category: 'PDF INTELLIGENCE' },
     { id: 'summarize', name: 'Summarize PDF', desc: 'Synthesize complete page assets into high-value outlines and actions.', icon: <Sparkle />, color: 'ai', isAi: true, category: 'PDF INTELLIGENCE' },
     { id: 'translate', name: 'Translate PDF', desc: 'Translate page content into a clean suite of target languages.', icon: <Languages />, color: 'ai', isAi: true, category: 'PDF INTELLIGENCE' },
     { id: 'ocr', name: 'OCR Scanner', desc: 'Recognize digital characters inside scans or low resolution pictures.', icon: <FileDigit />, color: 'ocr', isAi: false, category: 'OPTIMIZE PDF' },
+    { id: 'repair', name: 'Repair PDF', desc: 'Recover content and repair corrupted or broken PDF documents.', icon: <Wrench />, color: 'compress', isAi: false, category: 'OPTIMIZE PDF' },
     { id: 'extract', name: 'Extract Text', desc: 'Harvest raw digital text from PDF containers instantly.', icon: <FileText />, color: 'ocr', isAi: false, category: 'ORGANIZE PDF' },
     { id: 'compare', name: 'Compare PDFs', desc: 'Check side-by-side textual modifications between two document drafts.', icon: <Eye />, color: 'watermark', isAi: true, category: 'PDF SECURITY' },
     { id: 'watermark', name: 'Watermark PDF', desc: 'Embed text watermarks with transparency, customized colors and layout.', icon: <Sliders />, color: 'watermark', isAi: false, category: 'EDIT PDF' },
+    { id: 'crop', name: 'Crop PDF', desc: 'Trim page margins and customize the visible boundaries of your PDF pages.', icon: <Crop />, color: 'watermark', isAi: false, category: 'EDIT PDF' },
+    { id: 'edit', name: 'Edit PDF', desc: 'Add text annotations, highlight content, or draw directly on PDF pages.', icon: <PenTool />, color: 'watermark', isAi: false, category: 'EDIT PDF' },
+    { id: 'pdf-forms', name: 'PDF Forms', desc: 'Add interactive fields like text inputs, checkboxes, or radio buttons to PDF.', icon: <Grid />, color: 'watermark', isAi: false, category: 'EDIT PDF' },
     { id: 'images-to-pdf', name: 'Images to PDF', desc: 'Package JPEG, PNG, and WebP collections into standard PDF formats.', icon: <ImageIcon />, color: 'image', isAi: false, category: 'CONVERT TO PDF' },
     { id: 'pdf-to-image', name: 'PDF to Image', desc: 'Convert document layouts into high resolution standalone PNG structures.', icon: <ImageIcon />, color: 'image', isAi: false, category: 'CONVERT FROM PDF' },
     { id: 'rotate', name: 'Rotate PDF', desc: 'Rotate your PDFs the way you need them. Fast and easy.', icon: <RefreshCw />, color: 'split', isAi: false, category: 'EDIT PDF' },
-    { id: 'page-numbers', name: 'Page Numbers', desc: 'Add page numbers into PDFs with ease. Choose your positions and typography.', icon: <FileDigit />, color: 'split', isAi: false, category: 'EDIT PDF' },
+    { id: 'page-numbers', name: 'Page Numbers', desc: 'Add page numbers into PDFs with ease. Choose position and typography.', icon: <FileDigit />, color: 'split', isAi: false, category: 'EDIT PDF' },
     { id: 'unlock', name: 'Unlock PDF', desc: 'Remove PDF passwords securely and instantly.', icon: <Key />, color: 'ocr', isAi: false, category: 'PDF SECURITY' },
     { id: 'protect', name: 'Protect PDF', desc: 'Encrypt your PDF with a password to prevent unauthorized access.', icon: <Shield />, color: 'ocr', isAi: false, category: 'PDF SECURITY' },
+    { id: 'redact', name: 'Redact PDF', desc: 'Permanently black out specific sensitive words in your document.', icon: <EyeOff />, color: 'ocr', isAi: false, category: 'PDF SECURITY' },
+    { id: 'sign', name: 'Sign PDF', desc: 'Electronically sign your document with custom text, drawing, or image signature.', icon: <FileCheck />, color: 'ocr', isAi: false, category: 'PDF SECURITY' },
     { id: 'word-to-pdf', name: 'Word to PDF', desc: 'Convert DOC and DOCX files into PDF documents.', icon: <FileText />, color: 'image', isAi: false, category: 'CONVERT TO PDF' },
     { id: 'powerpoint-to-pdf', name: 'PowerPoint to PDF', desc: 'Convert PPT and PPTX slideshows into PDF documents.', icon: <Layout />, color: 'image', isAi: false, category: 'CONVERT TO PDF' },
     { id: 'excel-to-pdf', name: 'Excel to PDF', desc: 'Convert XLS and XLSX spreadsheets into PDF documents.', icon: <Grid />, color: 'image', isAi: false, category: 'CONVERT TO PDF' },
@@ -1045,65 +2619,75 @@ export default function PDFMasterDashboard() {
         </div>
       )}
 
-      {/* Sleek Sidebar */}
-      <aside className="sidebar">
-        <div className="logo-container" onClick={() => navigateTo('dashboard')} style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px', paddingLeft: '12px', marginBottom: '24px' }}>
-          <span style={{ fontFamily: 'Outfit', fontSize: '1.25rem', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>PDFXpert</span>
-          <span style={{ fontSize: '0.625rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--primary)', letterSpacing: '0.08em', marginTop: '-2px' }}>by DAVLabs</span>
-        </div>
-
-        <nav className="nav-section">
-          <span className="nav-title">WORKSPACE</span>
-          <div className={`nav-item ${currentView === 'dashboard' ? 'active' : ''}`} onClick={() => navigateTo('dashboard')}>
-            <Layers size={18} />
-            <span>Tools Dashboard</span>
-          </div>
-          {enableAi && !disabledTools['ai-chat'] && (
-            <div className={`nav-item ${currentView === 'tool-ai-chat' ? 'active' : ''}`} onClick={() => navigateTo('tool-ai-chat')}>
-              <Sparkles size={18} />
-              <span>AI Workspace</span>
-            </div>
-          )}
-          <div className={`nav-item ${currentView === 'history' ? 'active' : ''}`} onClick={() => navigateTo('history')}>
-            <History size={18} />
-            <span>Activity History</span>
-          </div>
-        </nav>
-
-        <nav className="nav-section">
-          <span className="nav-title">CONFIGURATION</span>
-          <div className={`nav-item ${currentView === 'settings' ? 'active' : ''}`} onClick={() => navigateTo('settings')}>
-            <Settings size={18} />
-            <span>Settings</span>
-          </div>
-        </nav>
-
-        {enableAi && (
-          <div className="sidebar-footer">
-            <div className="user-api-status">
-              <span>Gemini AI Engine</span>
-              <div className={`api-badge ${apiKeyActive ? 'active' : 'inactive'}`}>
-                {apiKeyActive ? 'ONLINE (ACTIVE)' : 'LOCAL DEMO MODE'}
-              </div>
-            </div>
-          </div>
-        )}
-      </aside>
-
       {/* Main Workspace Frame */}
       <main className="main-workspace">
         
         {/* Top Navbar */}
         <header className="top-navbar">
-          <div className="search-bar-container">
-            <Search size={18} style={{ color: 'var(--text-muted)' }} />
-            <input 
-              type="text" 
-              placeholder="Search advanced PDF tools..." 
-              className="search-input"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <div className="logo-container" onClick={() => navigateTo('dashboard')} style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', marginRight: '32px', marginBottom: 0 }}>
+              <span style={{ fontFamily: 'Outfit', fontSize: '1.25rem', fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>PDFXpert</span>
+              <span style={{ fontSize: '0.625rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--primary)', letterSpacing: '0.08em', marginLeft: '4px' }}>by DAVLabs</span>
+            </div>
+
+            {/* Tools Mega Menu Dropdown */}
+            <div className="nav-dropdown-container">
+              <button className="nav-dropdown-btn">
+                <Layers size={16} /> All Tools <ChevronDown size={16} style={{ marginLeft: '4px' }} />
+              </button>
+              <div className="nav-dropdown-menu">
+                {['ORGANIZE PDF', 'OPTIMIZE PDF', 'CONVERT TO PDF', 'CONVERT FROM PDF', 'EDIT PDF', 'PDF SECURITY', 'PDF INTELLIGENCE'].map((categoryName) => {
+                  const categoryTools = filteredTools.filter(t => t.category === categoryName);
+                  if (categoryTools.length === 0) return null;
+                  return (
+                    <div className="dropdown-category" key={categoryName}>
+                      <span className="dropdown-category-title">{categoryName}</span>
+                      {categoryTools.map(tool => (
+                        <div 
+                          key={tool.id} 
+                          className="dropdown-item"
+                          onClick={() => {
+                            setSearchTerm('');
+                            navigateTo(`tool-${tool.id}`);
+                          }}
+                        >
+                          <span style={{ color: 'var(--primary)', display: 'flex', alignItems: 'center' }}>
+                            {React.cloneElement(tool.icon, { size: 16 })}
+                          </span>
+                          <span>{tool.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button className="nav-dropdown-btn" onClick={() => navigateTo('dashboard')} style={{ marginLeft: '16px', border: 'none', backgroundColor: currentView === 'dashboard' ? 'var(--bg-search)' : 'transparent' }}>
+              Dashboard
+            </button>
+            <button className="nav-dropdown-btn" onClick={() => navigateTo('history')} style={{ marginLeft: '4px', border: 'none', backgroundColor: currentView === 'history' ? 'var(--bg-search)' : 'transparent' }}>
+              History
+            </button>
+            {enableAi && !disabledTools['ai-chat'] && (
+              <button className="nav-dropdown-btn" onClick={() => navigateTo('tool-ai-chat')} style={{ marginLeft: '4px', border: 'none', backgroundColor: currentView === 'tool-ai-chat' ? 'var(--bg-search)' : 'transparent' }}>
+                AI Workspace
+              </button>
+            )}
+            <button className="nav-dropdown-btn" onClick={() => navigateTo('settings')} style={{ marginLeft: '4px', border: 'none', backgroundColor: currentView === 'settings' ? 'var(--bg-search)' : 'transparent' }}>
+              Settings
+            </button>
+
+            <div className="search-bar-container" style={{ marginLeft: '24px' }}>
+              <Search size={18} style={{ color: 'var(--text-muted)' }} />
+              <input 
+                type="text" 
+                placeholder="Search advanced PDF tools..." 
+                className="search-input"
+                value={searchVal}
+                onChange={(e) => setSearchVal(e.target.value)}
+              />
+            </div>
           </div>
 
           <div className="top-nav-actions">
@@ -1132,9 +2716,17 @@ export default function PDFMasterDashboard() {
                   {filteredTools.map((tool) => (
                     <div 
                       key={tool.id} 
-                      className={`tool-card ${tool.color}`}
+                      className="tool-card"
+                      style={{ position: 'relative' }}
                       onClick={() => navigateTo(`tool-${tool.id}`)}
                     >
+                      <button
+                        onClick={(e) => { e.stopPropagation(); toggleFavorite(tool.id); }}
+                        style={{ position: 'absolute', top: '10px', right: '10px', background: 'none', border: 'none', cursor: 'pointer', padding: '4px', zIndex: 2 }}
+                        title={favoriteTools.includes(tool.id) ? 'Remove from favorites' : 'Add to favorites'}
+                      >
+                        <Star size={16} fill={favoriteTools.includes(tool.id) ? '#f59e0b' : 'none'} color={favoriteTools.includes(tool.id) ? '#f59e0b' : 'var(--text-muted)'} />
+                      </button>
                       <div className="tool-icon-wrapper">
                         {tool.icon}
                       </div>
@@ -1145,6 +2737,42 @@ export default function PDFMasterDashboard() {
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', marginTop: '16px' }}>
+                  {/* Favorites Row */}
+                  {favoriteTools.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                      <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#f59e0b', letterSpacing: '0.05em', textTransform: 'uppercase', paddingBottom: '8px', borderBottom: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Star size={16} fill="#f59e0b" color="#f59e0b" /> FAVORITES
+                      </h2>
+                      <div className="tools-grid">
+                        {favoriteTools.map(favId => {
+                          const tool = filteredTools.find(t => t.id === favId);
+                          if (!tool) return null;
+                          return (
+                            <div 
+                              key={`fav-${tool.id}`} 
+                              className="tool-card"
+                              style={{ position: 'relative', borderColor: 'rgba(245, 158, 11, 0.3)' }}
+                              onClick={() => navigateTo(`tool-${tool.id}`)}
+                            >
+                              <button
+                                onClick={(e) => { e.stopPropagation(); toggleFavorite(tool.id); }}
+                                style={{ position: 'absolute', top: '10px', right: '10px', background: 'none', border: 'none', cursor: 'pointer', padding: '4px', zIndex: 2 }}
+                                title="Remove from favorites"
+                              >
+                                <Star size={16} fill="#f59e0b" color="#f59e0b" />
+                              </button>
+                              <div className="tool-icon-wrapper">
+                                {tool.icon}
+                              </div>
+                              <h3 className="tool-title">{tool.name}</h3>
+                              <p className="tool-desc">{tool.desc}</p>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {['ORGANIZE PDF', 'OPTIMIZE PDF', 'CONVERT TO PDF', 'CONVERT FROM PDF', 'EDIT PDF', 'PDF SECURITY', 'PDF INTELLIGENCE'].map((categoryName) => {
                     const categoryTools = filteredTools.filter(t => t.category === categoryName);
                     if (categoryTools.length === 0) return null;
@@ -1158,9 +2786,17 @@ export default function PDFMasterDashboard() {
                           {categoryTools.map((tool) => (
                             <div 
                               key={tool.id} 
-                              className={`tool-card ${tool.color}`}
+                              className="tool-card"
+                              style={{ position: 'relative' }}
                               onClick={() => navigateTo(`tool-${tool.id}`)}
                             >
+                              <button
+                                onClick={(e) => { e.stopPropagation(); toggleFavorite(tool.id); }}
+                                style={{ position: 'absolute', top: '10px', right: '10px', background: 'none', border: 'none', cursor: 'pointer', padding: '4px', zIndex: 2 }}
+                                title={favoriteTools.includes(tool.id) ? 'Remove from favorites' : 'Add to favorites'}
+                              >
+                                <Star size={16} fill={favoriteTools.includes(tool.id) ? '#f59e0b' : 'none'} color={favoriteTools.includes(tool.id) ? '#f59e0b' : 'var(--text-muted)'} />
+                              </button>
                               <div className="tool-icon-wrapper">
                                 {tool.icon}
                               </div>
@@ -1209,6 +2845,9 @@ export default function PDFMasterDashboard() {
                           <span>Save Key</span>
                         </button>
                       </div>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
+                        Don't have a key? <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{ color: 'var(--color-ai)', textDecoration: 'none', fontWeight: 600 }}>Click here to generate a free Gemini API Key</a> in 1 minute.
+                      </span>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                         Your keys are safely isolated and saved locally in your system's offline storage.
                       </span>
@@ -1495,11 +3134,11 @@ export default function PDFMasterDashboard() {
                         type="text" 
                         placeholder="Interrogate your document details..." 
                         className="chat-input"
-                        value={chatMessage}
-                        onChange={(e) => setChatMessage(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && sendChatMessage()}
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && sendChatMessage(chatInput)}
                       />
-                      <button className="btn btn-primary" onClick={sendChatMessage}>
+                      <button className="btn btn-primary" onClick={() => sendChatMessage(chatInput)}>
                         <Sparkles size={16} />
                         <span>Query</span>
                       </button>
@@ -1513,9 +3152,18 @@ export default function PDFMasterDashboard() {
 
           {/* VIEW: DYNAMIC PDF TOOLS SUITE */}
           {currentView.startsWith('tool-') && currentView !== 'tool-ai-chat' && (
-            <div className="tool-workspace-container">
-              
-              <div className="back-btn-header" onClick={() => navigateTo('dashboard')}>
+            <div className="tool-workspace-container" style={{ height: '100%' }}>
+              <div style={{
+                maxWidth: selectedFiles.length > 0 && pdfToImagePages.length === 0 ? ((currentView === 'tool-redact' || currentView === 'tool-edit') ? '1600px' : '1100px') : '760px',
+                width: '100%',
+                margin: selectedFiles.length === 0 ? 'auto' : '0 auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '20px',
+                transition: 'max-width 0.25s ease'
+              }}>
+                
+                <div className="back-btn-header" onClick={() => navigateTo('dashboard')}>
                 <div className="back-btn-icon"><ArrowLeft size={16} /></div>
                 <span>Back to Dashboard</span>
               </div>
@@ -1526,7 +3174,7 @@ export default function PDFMasterDashboard() {
               </div>
 
               <div className="workspace-single-column" style={{
-                maxWidth: selectedFiles.length > 0 && pdfToImagePages.length === 0 ? '1100px' : '760px',
+                maxWidth: selectedFiles.length > 0 && pdfToImagePages.length === 0 ? ((currentView === 'tool-redact' || currentView === 'tool-edit') ? '1600px' : '1100px') : '760px',
                 margin: '0',
                 width: '100%',
                 display: 'flex',
@@ -1554,7 +3202,7 @@ export default function PDFMasterDashboard() {
                         style={{ display: 'none' }} 
                         multiple={currentView === 'tool-merge' || currentView === 'tool-images-to-pdf' || currentView === 'tool-compare' || currentView === 'tool-compress' || currentView === 'tool-word-to-pdf'}
                         accept={
-                          currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? 'image/png, image/jpeg, image/jpg' :
+                          currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' || currentView === 'tool-scan-to-pdf' ? 'image/png, image/jpeg, image/jpg' :
                           currentView === 'tool-word-to-pdf' ? '.doc,.docx' :
                           currentView === 'tool-powerpoint-to-pdf' ? '.ppt,.pptx' :
                           currentView === 'tool-excel-to-pdf' ? '.xls,.xlsx' :
@@ -1584,7 +3232,7 @@ export default function PDFMasterDashboard() {
                     /* Display files list and options side by side in 2 columns */
                     <div className="workspace-split-columns" style={{
                       display: 'grid',
-                      gridTemplateColumns: '1.2fr 1.1fr',
+                      gridTemplateColumns: (currentView === 'tool-redact' || currentView === 'tool-edit') ? '2.5fr 1fr' : '1.2fr 1.1fr',
                       gap: '24px',
                       alignItems: 'start',
                       width: '100%'
@@ -1649,7 +3297,7 @@ export default function PDFMasterDashboard() {
                               </div>
                             )}
 
-                            {((currentView === 'tool-split' && splitPdfPages.length > 0) || (currentView === 'tool-rotate' && rotateMode === 'visual' && rotatePdfPages.length > 0)) && (
+                            {((currentView === 'tool-split' && splitPdfPages.length > 0) || (currentView === 'tool-rotate' && rotateMode === 'visual' && rotatePdfPages.length > 0) || (currentView === 'tool-compress' && compressPdfPages.length > 0) || (currentView === 'tool-scan-to-pdf' && selectedFiles.length > 0) || (currentView === 'tool-ocr' && selectedFiles.length > 0) || (currentView === 'tool-repair' && repairPdfPages.length > 0) || (['tool-word-to-pdf', 'tool-powerpoint-to-pdf', 'tool-excel-to-pdf', 'tool-html-to-pdf', 'tool-images-to-pdf'].includes(currentView) && selectedFiles.length > 0) || (['tool-pdf-to-word', 'tool-pdf-to-powerpoint', 'tool-pdf-to-excel', 'tool-pdf-to-pdfa', 'pdf-to-image', 'tool-watermark', 'tool-page-numbers', 'tool-crop', 'tool-pdf-forms', 'tool-sign', 'tool-protect', 'tool-unlock', 'tool-compare', 'tool-translate', 'tool-summarize', 'tool-extract', 'tool-chat'].includes(currentView) && convertFromPdfPages.length > 0)) && (
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: 'var(--bg-search)', padding: '4px 12px', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Zoom</span>
                                 <input 
@@ -1664,7 +3312,943 @@ export default function PDFMasterDashboard() {
                             )}
                           </div>
 
-                          {currentView === 'tool-split' ? (
+                           {currentView === 'tool-edit' ? (
+                            editPages.length === 0 ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '400px', width: '100%' }}>
+                                <style>{`
+                                  @keyframes spin {
+                                    0% { transform: rotate(0deg); }
+                                    100% { transform: rotate(360deg); }
+                                  }
+                                `}</style>
+                                <div style={{ 
+                                  width: '40px', 
+                                  height: '40px', 
+                                  border: '4px solid rgba(0,0,0,0.1)', 
+                                  borderTop: '4px solid var(--primary)', 
+                                  margin: '0 auto 16px', 
+                                  borderRadius: '50%', 
+                                  animation: 'spin 1000ms linear infinite' 
+                                }}></div>
+                                <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Loading interactive PDF editor...</span>
+                                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px' }}>Please wait while we render page canvases.</span>
+                              </div>
+                            ) : (
+                              <div 
+                                tabIndex={0}
+                                onKeyDown={handleEditKeyDown}
+                                style={{ 
+                                display: 'flex', 
+                                width: '100%', 
+                                height: 'calc(100vh - 220px)', 
+                                minHeight: '600px', 
+                                border: '1px solid var(--border-color)', 
+                                borderRadius: '16px', 
+                                overflow: 'hidden', 
+                                backgroundColor: 'var(--bg-card)',
+                                boxShadow: 'var(--shadow-lg)',
+                                position: 'relative',
+                                outline: 'none'
+                              }}>
+                                
+                                {/* Left Panel: Pages Thumbnails Sidebar */}
+                                <div style={{
+                                  width: '140px',
+                                  backgroundColor: 'var(--bg-search)',
+                                  borderRight: '1px solid var(--border-color)',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  gap: '16px',
+                                  padding: '16px 8px',
+                                  overflowY: 'auto',
+                                  userSelect: 'none',
+                                  flexShrink: 0
+                                }}>
+                                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Pages</span>
+                                  {editPages.map(page => (
+                                    <div 
+                                      key={page.pageNum}
+                                      onClick={() => {
+                                        setEditActivePage(page.pageNum);
+                                        const el = document.getElementById(`edit-page-container-${page.pageNum}`);
+                                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                      }}
+                                      style={{
+                                        cursor: 'pointer',
+                                        border: editActivePage === page.pageNum ? '2px solid #ff4a5a' : '1px solid var(--border-color)',
+                                        borderRadius: '8px',
+                                        padding: '4px',
+                                        backgroundColor: 'var(--bg-card)',
+                                        boxShadow: editActivePage === page.pageNum ? '0 4px 12px rgba(255, 74, 90, 0.15)' : 'var(--shadow-card)',
+                                        transition: 'all 0.2s ease',
+                                        textAlign: 'center',
+                                        width: '100px'
+                                      }}
+                                    >
+                                      <img src={page.dataUrl} style={{ width: '100%', height: 'auto', display: 'block', borderRadius: '6px' }} alt={`Page ${page.pageNum} Thumb`} />
+                                      <span style={{ fontSize: '0.7rem', fontWeight: 600, color: editActivePage === page.pageNum ? '#ff4a5a' : 'var(--text-secondary)', marginTop: '6px', display: 'block' }}>Page {page.pageNum}</span>
+                                    </div>
+                                  ))}
+                                </div>
+
+                                {/* Right Panel Wrapper: Toolbar + Scrollable Pages Stack */}
+                                <div style={{
+                                  flex: 1,
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  position: 'relative',
+                                  height: '100%',
+                                  backgroundColor: '#eaedf2',
+                                  overflow: 'hidden'
+                                }}>
+                                  
+                                  {/* Sticky Floating Toolbar */}
+                                  <div style={{
+                                    position: 'absolute',
+                                    top: '16px',
+                                    left: '50%',
+                                    transform: 'translateX(-50%)',
+                                    zIndex: 100,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    backgroundColor: 'var(--bg-card)',
+                                    border: '1px solid var(--border-color)',
+                                    borderRadius: '30px',
+                                    padding: '6px 16px',
+                                    boxShadow: '0 8px 30px rgba(0, 0, 0, 0.08)',
+                                    gap: '12px',
+                                    flexWrap: 'wrap'
+                                  }}>
+                                    
+                                    {/* Select Mode */}
+                                    <button 
+                                      type="button"
+                                      onClick={() => {
+                                        setEditToolMode('select');
+                                        setSelectedAnnotationId(null);
+                                      }}
+                                      title="Select element"
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        border: 'none',
+                                        width: '36px',
+                                        height: '36px',
+                                        borderRadius: '50%',
+                                        background: editToolMode === 'select' ? '#ff4a5a' : 'transparent',
+                                        color: editToolMode === 'select' ? '#fff' : 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                    >
+                                      <MousePointer size={16} />
+                                    </button>
+
+                                    {/* Draw Mode */}
+                                    <button 
+                                      type="button"
+                                      onClick={() => {
+                                        setEditToolMode('draw');
+                                        setSelectedAnnotationId(null);
+                                      }}
+                                      title="Draw Freehand"
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        border: 'none',
+                                        width: '36px',
+                                        height: '36px',
+                                        borderRadius: '50%',
+                                        background: editToolMode === 'draw' ? '#ff4a5a' : 'transparent',
+                                        color: editToolMode === 'draw' ? '#fff' : 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                    >
+                                      <Brush size={16} />
+                                    </button>
+
+                                    <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-color)' }}></div>
+
+                                    {/* Add Text */}
+                                    <button 
+                                      type="button"
+                                      onClick={() => spawnTextAnnotation(editActivePage)}
+                                      title="Add Text Element"
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        border: 'none',
+                                        width: '36px',
+                                        height: '36px',
+                                        borderRadius: '50%',
+                                        background: 'transparent',
+                                        color: 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-search)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    >
+                                      <Type size={16} />
+                                    </button>
+
+                                    {/* Add Image */}
+                                    <button 
+                                      type="button"
+                                      onClick={() => imageInputRef.current && imageInputRef.current.click()}
+                                      title="Add Image"
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        border: 'none',
+                                        width: '36px',
+                                        height: '36px',
+                                        borderRadius: '50%',
+                                        background: 'transparent',
+                                        color: 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-search)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    >
+                                      <ImageIcon size={16} />
+                                    </button>
+                                    <input 
+                                      type="file" 
+                                      ref={imageInputRef} 
+                                      style={{ display: 'none' }} 
+                                      accept="image/*" 
+                                      onChange={handleImageUpload} 
+                                    />
+
+                                    <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-color)' }}></div>
+
+                                    {/* Shapes */}
+                                    <button 
+                                      type="button"
+                                      onClick={() => spawnShapeAnnotation('line', editActivePage)}
+                                      title="Draw Line"
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        border: 'none',
+                                        width: '32px',
+                                        height: '32px',
+                                        borderRadius: '6px',
+                                        background: 'transparent',
+                                        color: 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-search)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    >
+                                      <Minus size={16} style={{ transform: 'rotate(-45deg)' }} />
+                                    </button>
+                                    <button 
+                                      type="button"
+                                      onClick={() => spawnShapeAnnotation('arrow', editActivePage)}
+                                      title="Draw Arrow"
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        border: 'none',
+                                        width: '32px',
+                                        height: '32px',
+                                        borderRadius: '6px',
+                                        background: 'transparent',
+                                        color: 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-search)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    >
+                                      <ArrowLeft size={16} style={{ transform: 'rotate(135deg)' }} />
+                                    </button>
+                                    <button 
+                                      type="button"
+                                      onClick={() => spawnShapeAnnotation('rectangle', editActivePage)}
+                                      title="Draw Rectangle"
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        border: 'none',
+                                        width: '32px',
+                                        height: '32px',
+                                        borderRadius: '6px',
+                                        background: 'transparent',
+                                        color: 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-search)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    >
+                                      <Square size={16} />
+                                    </button>
+                                    <button 
+                                      type="button"
+                                      onClick={() => spawnShapeAnnotation('circle', editActivePage)}
+                                      title="Draw Circle"
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        border: 'none',
+                                        width: '32px',
+                                        height: '32px',
+                                        borderRadius: '6px',
+                                        background: 'transparent',
+                                        color: 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                      onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--bg-search)'}
+                                      onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                                    >
+                                      <Circle size={16} />
+                                    </button>
+
+                                    <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-color)' }}></div>
+
+                                    {/* Highlight & Eraser */}
+                                    <button 
+                                      type="button"
+                                      onClick={() => {
+                                        setEditToolMode('highlight');
+                                        setSelectedAnnotationId(null);
+                                      }}
+                                      title="Highlight"
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        border: 'none',
+                                        width: '36px',
+                                        height: '36px',
+                                        borderRadius: '50%',
+                                        background: editToolMode === 'highlight' ? '#ff4a5a' : 'transparent',
+                                        color: editToolMode === 'highlight' ? '#fff' : 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                    >
+                                      <Sliders size={16} />
+                                    </button>
+                                    <button 
+                                      type="button"
+                                      onClick={() => {
+                                        setEditToolMode('whiteout');
+                                        setSelectedAnnotationId(null);
+                                      }}
+                                      title="Eraser / Whiteout"
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        border: 'none',
+                                        width: '36px',
+                                        height: '36px',
+                                        borderRadius: '50%',
+                                        background: editToolMode === 'whiteout' ? '#ff4a5a' : 'transparent',
+                                        color: editToolMode === 'whiteout' ? '#fff' : 'var(--text-primary)',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                      }}
+                                    >
+                                      <Trash2 size={16} />
+                                    </button>
+
+                                    <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-color)' }}></div>
+
+                                    {/* Zoom controls */}
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                      <button 
+                                        type="button"
+                                        onClick={() => setZoomLevel(prev => Math.max(50, prev - 10))}
+                                        style={{ border: '1px solid var(--border-color)', borderRadius: '50%', width: '26px', height: '26px', background: 'var(--bg-search)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary)', fontSize: '0.8rem', fontWeight: 'bold' }}
+                                      >
+                                        -
+                                      </button>
+                                      <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', minWidth: '36px', textAlign: 'center' }}>{zoomLevel}%</span>
+                                      <button 
+                                        type="button"
+                                        onClick={() => setZoomLevel(prev => Math.min(150, prev + 10))}
+                                        style={{ border: '1px solid var(--border-color)', borderRadius: '50%', width: '26px', height: '26px', background: 'var(--bg-search)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary)', fontSize: '0.8rem', fontWeight: 'bold' }}
+                                      >
+                                        +
+                                      </button>
+                                    </div>
+
+                                    <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border-color)' }}></div>
+
+                                    {/* Clear page */}
+                                    <button 
+                                      type="button"
+                                      className="btn btn-outline" 
+                                      style={{ color: 'var(--color-compress)', borderColor: 'var(--color-compress)', padding: '4px 10px', fontSize: '0.7rem', height: '28px', borderRadius: '15px' }} 
+                                      onClick={() => {
+                                        setEditAnnotations(prev => ({ ...prev, [editActivePage]: [] }));
+                                        setSelectedAnnotationId(null);
+                                      }}
+                                    >
+                                      Clear Page
+                                    </button>
+                                  </div>
+
+                                  {/* Scrollable Pages Stack */}
+                                  <div 
+                                    id="edit-pages-scroll-container"
+                                    onScroll={handleMainScroll}
+                                    style={{
+                                      flex: 1,
+                                      padding: '76px 24px 24px 24px',
+                                      overflowY: 'auto',
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      alignItems: 'center',
+                                      gap: '24px',
+                                      height: '100%'
+                                    }}
+                                  >
+                                    {editPages.map(page => {
+                                      const isPageActive = editActivePage === page.pageNum;
+                                      return (
+                                        <div 
+                                          key={page.pageNum}
+                                          id={`edit-page-container-${page.pageNum}`}
+                                          onMouseDown={(e) => handlePageMouseDown(e, page.pageNum)}
+                                          onMouseMove={(e) => handlePageMouseMove(e, page.pageNum)}
+                                          onMouseUp={(e) => handlePageMouseUp(e, page.pageNum)}
+                                          style={{
+                                            position: 'relative',
+                                            width: '100%',
+                                            maxWidth: `${600 * (zoomLevel / 100)}px`,
+                                            backgroundColor: '#fff',
+                                            boxShadow: isPageActive ? '0 10px 25px rgba(0,0,0,0.15)' : '0 4px 12px rgba(0,0,0,0.08)',
+                                            borderRadius: '8px',
+                                            border: isPageActive ? '2px solid #ff4a5a' : '2px solid transparent',
+                                            cursor: editToolMode === 'select' ? 'default' : editToolMode === 'text' ? 'text' : 'crosshair',
+                                            transition: 'all 0.2s ease',
+                                            userSelect: 'none'
+                                          }}
+                                        >
+                                          {/* Page Image */}
+                                          <img 
+                                            src={page.dataUrl} 
+                                            alt={`Page ${page.pageNum}`} 
+                                            style={{ width: '100%', height: 'auto', display: 'block', borderRadius: '6px', pointerEvents: 'none' }} 
+                                          />
+
+                                          {/* Temp SVG layer for drawing shapes in progress */}
+                                          {isDrawingShape && isPageActive && currentShape && (
+                                            <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 11 }}>
+                                              {currentShape.shapeType === 'arrow' && (
+                                                <defs>
+                                                  <marker id="temp-arrowhead" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+                                                    <path d="M0,0 L0,6 L9,3 z" fill={currentShape.color} />
+                                                  </marker>
+                                                </defs>
+                                              )}
+                                              {(currentShape.shapeType === 'line' || currentShape.shapeType === 'arrow') ? (
+                                                <line 
+                                                  x1={`${currentShape.x1}%`} 
+                                                  y1={`${currentShape.y1}%`} 
+                                                  x2={`${currentShape.x2}%`} 
+                                                  y2={`${currentShape.y2}%`} 
+                                                  stroke={currentShape.color} 
+                                                  strokeWidth={currentShape.strokeWidth} 
+                                                  opacity={currentShape.opacity} 
+                                                  markerEnd={currentShape.shapeType === 'arrow' ? 'url(#temp-arrowhead)' : undefined}
+                                                />
+                                              ) : null}
+                                            </svg>
+                                          )}
+
+                                          {/* Temp drawing overlay in progress */}
+                                          {isDrawing && isPageActive && currentDrawingPoints.length > 1 && (
+                                            <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 11 }}>
+                                              <path 
+                                                d={currentDrawingPoints.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x}% ${p.y}%`).join(' ')}
+                                                stroke={editTextColor}
+                                                strokeWidth={editStrokeWidth}
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                fill="none"
+                                                opacity={editOpacity}
+                                              />
+                                            </svg>
+                                          )}
+
+                                          {/* SVG Lines and Arrows and Freehand drawings */}
+                                          <svg style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 3 }}>
+                                            {/* Render Lines & Arrows */}
+                                            {(editAnnotations[page.pageNum] || [])
+                                              .filter(a => a.type === 'shape' && (a.shapeType === 'line' || a.shapeType === 'arrow'))
+                                              .map(annot => {
+                                                const isSelected = selectedAnnotationId === annot.id;
+                                                return (
+                                                  <g key={annot.id} style={{ pointerEvents: editToolMode === 'select' ? 'auto' : 'none' }}>
+                                                    {annot.shapeType === 'arrow' && (
+                                                      <defs>
+                                                        <marker id={`arrow-${annot.id}`} markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+                                                          <path d="M0,0 L0,6 L9,3 z" fill={annot.color} />
+                                                        </marker>
+                                                      </defs>
+                                                    )}
+                                                    {/* Thick proxy line for clicking selection */}
+                                                    <line 
+                                                      x1={`${annot.x1}%`} 
+                                                      y1={`${annot.y1}%`} 
+                                                      x2={`${annot.x2}%`} 
+                                                      y2={`${annot.y2}%`} 
+                                                      stroke="transparent" 
+                                                      strokeWidth={Math.max(14, annot.strokeWidth + 8)} 
+                                                      style={{ cursor: 'pointer' }}
+                                                      onMouseDown={(e) => {
+                                                        e.stopPropagation();
+                                                        setSelectedAnnotationId(annot.id);
+                                                        handleAnnotMouseDown(e, annot, page.pageNum);
+                                                      }}
+                                                    />
+                                                    {/* Visible line */}
+                                                    <line 
+                                                      x1={`${annot.x1}%`} 
+                                                      y1={`${annot.y1}%`} 
+                                                      x2={`${annot.x2}%`} 
+                                                      y2={`${annot.y2}%`} 
+                                                      stroke={annot.color} 
+                                                      strokeWidth={annot.strokeWidth} 
+                                                      opacity={annot.opacity} 
+                                                      markerEnd={annot.shapeType === 'arrow' ? `url(#arrow-${annot.id})` : undefined}
+                                                      style={{
+                                                        outline: isSelected ? '1px dashed var(--primary)' : 'none'
+                                                      }}
+                                                    />
+                                                  </g>
+                                                );
+                                              })}
+
+                                            {/* Render Freehand Drawings */}
+                                            {(editAnnotations[page.pageNum] || [])
+                                              .filter(a => a.type === 'drawing')
+                                              .map(drawing => {
+                                                const isSelected = selectedAnnotationId === drawing.id;
+                                                return (
+                                                  <g key={drawing.id} style={{ pointerEvents: editToolMode === 'select' ? 'auto' : 'none' }}>
+                                                    <path 
+                                                      d={drawing.points.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x}% ${p.y}%`).join(' ')}
+                                                      stroke="transparent"
+                                                      strokeWidth={Math.max(14, drawing.strokeWidth + 8)}
+                                                      fill="none"
+                                                      style={{ cursor: 'pointer' }}
+                                                      onMouseDown={(e) => {
+                                                        e.stopPropagation();
+                                                        setSelectedAnnotationId(drawing.id);
+                                                        handleAnnotMouseDown(e, drawing, page.pageNum);
+                                                      }}
+                                                    />
+                                                    <path 
+                                                      d={drawing.points.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x}% ${p.y}%`).join(' ')}
+                                                      stroke={drawing.color}
+                                                      strokeWidth={drawing.strokeWidth}
+                                                      strokeLinecap="round"
+                                                      strokeLinejoin="round"
+                                                      fill="none"
+                                                      opacity={drawing.opacity}
+                                                      style={{
+                                                        outline: isSelected ? '1px dashed var(--primary)' : 'none'
+                                                      }}
+                                                    />
+                                                  </g>
+                                                );
+                                              })}
+                                          </svg>
+
+                                          {/* Render normal bounding-box annotations (text, rectangle, circle, whiteout, highlight, image) */}
+                                          {(editAnnotations[page.pageNum] || []).map(annot => {
+                                            if (annot.isDeleted) {
+                                              if (annot.isOriginalText) {
+                                                return (
+                                                  <div
+                                                    key={annot.id}
+                                                    style={{
+                                                      position: 'absolute',
+                                                      left: `${annot.x}%`,
+                                                      top: `${annot.y}%`,
+                                                      width: annot.width ? `${annot.width}%` : 'auto',
+                                                      height: annot.height ? `${annot.height}%` : 'auto',
+                                                      backgroundColor: '#ffffff',
+                                                      zIndex: 2,
+                                                      pointerEvents: 'none'
+                                                    }}
+                                                  />
+                                                );
+                                              }
+                                              return null;
+                                            }
+
+                                            const isSelected = selectedAnnotationId === annot.id;
+
+                                            if (annot.type === 'text') {
+                                              return (
+                                                <div
+                                                  key={annot.id}
+                                                  onMouseDown={(e) => handleAnnotMouseDown(e, annot, page.pageNum)}
+                                                  style={{
+                                                    position: 'absolute',
+                                                    left: `${annot.x}%`,
+                                                    top: `${annot.y}%`,
+                                                    width: annot.width ? `${annot.width}%` : 'auto',
+                                                    height: annot.height ? `${annot.height}%` : 'auto',
+                                                    cursor: editToolMode === 'select' ? 'move' : 'default',
+                                                    border: isSelected ? '1px dashed var(--primary)' : '1px solid transparent',
+                                                    padding: '2px',
+                                                    zIndex: isSelected ? 10 : 5,
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    boxSizing: 'border-box',
+                                                    backgroundColor: annot.isOriginalText ? '#ffffff' : 'transparent'
+                                                  }}
+                                                >
+                                                  {isSelected ? (
+                                                    <textarea
+                                                      defaultValue={annot.text}
+                                                      onBlur={(e) => updateAnnotationText(annot.id, e.target.value, page.pageNum)}
+                                                      onMouseDown={(e) => e.stopPropagation()}
+                                                      style={{
+                                                        fontSize: `${annot.fontSize}px`,
+                                                        color: annot.color,
+                                                        fontFamily: annot.fontFamily === 'Courier' ? 'Courier New, monospace' : annot.fontFamily === 'TimesRoman' ? 'Georgia, serif' : 'Arial, sans-serif',
+                                                        fontWeight: annot.isBold ? 'bold' : 'normal',
+                                                        fontStyle: annot.isItalic ? 'italic' : 'normal',
+                                                        border: 'none',
+                                                        outline: 'none',
+                                                        background: 'transparent',
+                                                        resize: 'none',
+                                                        width: '100%',
+                                                        height: '100%',
+                                                        minWidth: '100px',
+                                                        minHeight: '32px',
+                                                        overflow: 'hidden'
+                                                      }}
+                                                      autoFocus
+                                                    />
+                                                  ) : (
+                                                    <div style={{
+                                                      fontSize: `${annot.fontSize}px`,
+                                                      color: annot.color,
+                                                      fontFamily: annot.fontFamily === 'Courier' ? 'Courier New, monospace' : annot.fontFamily === 'TimesRoman' ? 'Georgia, serif' : 'Arial, sans-serif',
+                                                      fontWeight: annot.isBold ? 'bold' : 'normal',
+                                                      fontStyle: annot.isItalic ? 'italic' : 'normal',
+                                                      whiteSpace: 'pre-wrap',
+                                                      wordBreak: 'break-word',
+                                                      minHeight: '18px'
+                                                    }}>
+                                                      {annot.text || 'Double click to edit'}
+                                                    </div>
+                                                  )}
+                                                  {/* Corner Resize Handles */}
+                                                  {isSelected && (
+                                                    ['nw', 'ne', 'sw', 'se'].map(type => (
+                                                      <div
+                                                        key={type}
+                                                        onMouseDown={(e) => handleResizeMouseDown(e, annot, type, page.pageNum)}
+                                                        style={{
+                                                          position: 'absolute',
+                                                          width: '8px',
+                                                          height: '8px',
+                                                          backgroundColor: 'var(--primary)',
+                                                          border: '1px solid #ffffff',
+                                                          borderRadius: '50%',
+                                                          zIndex: 100,
+                                                          cursor: type === 'nw' || type === 'se' ? 'nwse-resize' : 'nesw-resize',
+                                                          top: type.includes('n') ? '-4px' : 'auto',
+                                                          bottom: type.includes('s') ? '-4px' : 'auto',
+                                                          left: type.includes('w') ? '-4px' : 'auto',
+                                                          right: type.includes('e') ? '-4px' : 'auto'
+                                                        }}
+                                                      />
+                                                    ))
+                                                  )}
+                                                </div>
+                                              );
+                                            }
+
+                                            if (annot.type === 'shape' && ['rectangle', 'circle', 'highlight', 'whiteout'].includes(annot.shapeType)) {
+                                              return (
+                                                <div
+                                                  key={annot.id}
+                                                  onMouseDown={(e) => handleAnnotMouseDown(e, annot, page.pageNum)}
+                                                  style={{
+                                                    position: 'absolute',
+                                                    left: `${annot.x}%`,
+                                                    top: `${annot.y}%`,
+                                                    width: `${annot.width}%`,
+                                                    height: `${annot.height}%`,
+                                                    cursor: editToolMode === 'select' ? 'move' : 'default',
+                                                    border: annot.shapeType === 'rectangle' 
+                                                      ? `${annot.strokeWidth}px solid ${annot.color}` 
+                                                      : isSelected ? '1px dashed var(--primary)' : 'none',
+                                                    borderRadius: annot.shapeType === 'circle' ? '50%' : '0px',
+                                                    backgroundColor: annot.shapeType === 'highlight' 
+                                                      ? 'rgba(255, 255, 0, 0.4)' 
+                                                      : annot.shapeType === 'whiteout' ? '#ffffff' : annot.fillColor || 'transparent',
+                                                    opacity: annot.opacity,
+                                                    boxShadow: isSelected ? '0 0 0 1px var(--primary)' : 'none',
+                                                    zIndex: isSelected ? 10 : 4
+                                                  }}
+                                                >
+                                                  {/* Temp live preview of circle border/fill inside */}
+                                                  {annot.shapeType === 'circle' && (
+                                                    <div style={{
+                                                      width: '100%',
+                                                      height: '100%',
+                                                      border: `${annot.strokeWidth}px solid ${annot.color}`,
+                                                      borderRadius: '50%',
+                                                      boxSizing: 'border-box'
+                                                    }} />
+                                                  )}
+                                                  {/* Corner Resize Handles */}
+                                                  {isSelected && (
+                                                    ['nw', 'ne', 'sw', 'se'].map(type => (
+                                                      <div
+                                                        key={type}
+                                                        onMouseDown={(e) => handleResizeMouseDown(e, annot, type, page.pageNum)}
+                                                        style={{
+                                                          position: 'absolute',
+                                                          width: '8px',
+                                                          height: '8px',
+                                                          backgroundColor: 'var(--primary)',
+                                                          border: '1px solid #ffffff',
+                                                          borderRadius: '50%',
+                                                          zIndex: 100,
+                                                          cursor: type === 'nw' || type === 'se' ? 'nwse-resize' : 'nesw-resize',
+                                                          top: type.includes('n') ? '-4px' : 'auto',
+                                                          bottom: type.includes('s') ? '-4px' : 'auto',
+                                                          left: type.includes('w') ? '-4px' : 'auto',
+                                                          right: type.includes('e') ? '-4px' : 'auto'
+                                                        }}
+                                                      />
+                                                    ))
+                                                  )}
+                                                </div>
+                                              );
+                                            }
+
+                                            if (annot.type === 'image') {
+                                              return (
+                                                <div
+                                                  key={annot.id}
+                                                  onMouseDown={(e) => handleAnnotMouseDown(e, annot, page.pageNum)}
+                                                  style={{
+                                                    position: 'absolute',
+                                                    left: `${annot.x}%`,
+                                                    top: `${annot.y}%`,
+                                                    width: `${annot.width}%`,
+                                                    height: `${annot.height}%`,
+                                                    cursor: editToolMode === 'select' ? 'move' : 'default',
+                                                    border: isSelected ? '1px dashed var(--primary)' : 'none',
+                                                    boxShadow: isSelected ? '0 0 0 1px var(--primary)' : 'none',
+                                                    opacity: annot.opacity,
+                                                    zIndex: isSelected ? 10 : 4
+                                                  }}
+                                                >
+                                                  <img 
+                                                    src={annot.dataUrl} 
+                                                    style={{ width: '100%', height: '100%', display: 'block', pointerEvents: 'none', objectFit: 'contain' }} 
+                                                    alt="Annotation graphic"
+                                                  />
+                                                  {/* Corner Resize Handles */}
+                                                  {isSelected && (
+                                                    ['nw', 'ne', 'sw', 'se'].map(type => (
+                                                      <div
+                                                        key={type}
+                                                        onMouseDown={(e) => handleResizeMouseDown(e, annot, type, page.pageNum)}
+                                                        style={{
+                                                          position: 'absolute',
+                                                          width: '8px',
+                                                          height: '8px',
+                                                          backgroundColor: 'var(--primary)',
+                                                          border: '1px solid #ffffff',
+                                                          borderRadius: '50%',
+                                                          zIndex: 100,
+                                                          cursor: type === 'nw' || type === 'se' ? 'nwse-resize' : 'nesw-resize',
+                                                          top: type.includes('n') ? '-4px' : 'auto',
+                                                          bottom: type.includes('s') ? '-4px' : 'auto',
+                                                          left: type.includes('w') ? '-4px' : 'auto',
+                                                          right: type.includes('e') ? '-4px' : 'auto'
+                                                        }}
+                                                      />
+                                                    ))
+                                                  )}
+                                                </div>
+                                              );
+                                            }
+
+                                            return null;
+                                          })}
+
+                                          {/* Render Line/Arrow endpoints resizing handles (rendered in container coordinates) */}
+                                          {(editAnnotations[page.pageNum] || []).filter(annot => !annot.isDeleted).map(annot => {
+                                            const isSelected = selectedAnnotationId === annot.id;
+                                            if (isSelected && annot.type === 'shape' && (annot.shapeType === 'line' || annot.shapeType === 'arrow')) {
+                                              return (
+                                                <div key={`handles-${annot.id}`} style={{ pointerEvents: 'none' }}>
+                                                  {/* Start Handle */}
+                                                  <div
+                                                    onMouseDown={(e) => handleLineEndpointMouseDown(e, annot, 'start', page.pageNum)}
+                                                    style={{
+                                                      position: 'absolute',
+                                                      left: `${annot.x1}%`,
+                                                      top: `${annot.y1}%`,
+                                                      width: '10px',
+                                                      height: '10px',
+                                                      backgroundColor: 'var(--primary)',
+                                                      border: '1px solid #fff',
+                                                      borderRadius: '50%',
+                                                      transform: 'translate(-50%, -50%)',
+                                                      zIndex: 100,
+                                                      cursor: 'move',
+                                                      pointerEvents: 'auto'
+                                                    }}
+                                                  />
+                                                  {/* End Handle */}
+                                                  <div
+                                                    onMouseDown={(e) => handleLineEndpointMouseDown(e, annot, 'end', page.pageNum)}
+                                                    style={{
+                                                      position: 'absolute',
+                                                      left: `${annot.x2}%`,
+                                                      top: `${annot.y2}%`,
+                                                      width: '10px',
+                                                      height: '10px',
+                                                      backgroundColor: 'var(--primary)',
+                                                      border: '1px solid #fff',
+                                                      borderRadius: '50%',
+                                                      transform: 'translate(-50%, -50%)',
+                                                      zIndex: 100,
+                                                      cursor: 'move',
+                                                      pointerEvents: 'auto'
+                                                    }}
+                                                  />
+                                                </div>
+                                              );
+                                            }
+                                            return null;
+                                          })}
+
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              </div>
+                            )
+                          ) : currentView === 'tool-redact' ? (
+                            redactPages.length === 0 ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '400px', width: '100%' }}>
+                                <style>{`
+                                  @keyframes spin {
+                                    0% { transform: rotate(0deg); }
+                                    100% { transform: rotate(360deg); }
+                                  }
+                                `}</style>
+                                <div style={{ 
+                                  width: '40px', 
+                                  height: '40px', 
+                                  border: '4px solid rgba(0,0,0,0.1)', 
+                                  borderTop: '4px solid var(--primary)', 
+                                  margin: '0 auto 16px', 
+                                  borderRadius: '50%', 
+                                  animation: 'spin 1000ms linear infinite' 
+                                }}></div>
+                                <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Loading redact canvas...</span>
+                                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px' }}>Please wait while we render page canvases.</span>
+                              </div>
+                            ) : (
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', overflow: 'hidden' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', marginBottom: '16px' }}>
+                                  <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button className="btn btn-outline" onClick={() => setRedactActivePage(Math.max(1, redactActivePage - 1))} disabled={redactActivePage === 1}>Previous</button>
+                                    <span style={{ padding: '8px 12px', fontWeight: 600 }}>Page {redactActivePage} of {redactPages.length}</span>
+                                    <button className="btn btn-outline" onClick={() => setRedactActivePage(Math.min(redactPages.length, redactActivePage + 1))} disabled={redactActivePage === redactPages.length}>Next</button>
+                                  </div>
+                                  <button className="btn" style={{ color: 'var(--color-compress)', border: '1px solid var(--color-compress)' }} onClick={() => setRedactBoxes(prev => ({ ...prev, [redactActivePage]: [] }))}>Clear Page</button>
+                                </div>
+                                
+                                <div 
+                                  style={{
+                                    position: 'relative',
+                                    width: '100%',
+                                    height: 'calc(100vh - 280px)',
+                                    minHeight: '600px',
+                                    border: '1px solid var(--border-color)',
+                                    overflowY: 'auto',
+                                    overflowX: 'hidden',
+                                    backgroundColor: '#eaedf2',
+                                    display: 'block'
+                                  }}
+                                >
+                                  <div 
+                                    ref={redactContainerRef}
+                                    onMouseDown={handleRedactMouseDown}
+                                    onMouseMove={handleRedactMouseMove}
+                                    onMouseUp={handleRedactMouseUp}
+                                    onMouseLeave={handleRedactMouseUp}
+                                    style={{ position: 'relative', width: '100%', height: 'auto', cursor: 'crosshair', userSelect: 'none' }}>
+                                    <img 
+                                      src={redactPages.find(p => p.pageNum === redactActivePage)?.dataUrl} 
+                                      alt={`Page ${redactActivePage}`}
+                                      style={{ width: '100%', height: 'auto', display: 'block', pointerEvents: 'none' }}
+                                    />
+                                    
+                                    {/* Render existing boxes */}
+                                    {(redactBoxes[redactActivePage] || []).map(box => (
+                                      <div 
+                                        key={box.id}
+                                        style={{
+                                          position: 'absolute',
+                                          left: `${box.x}%`,
+                                          top: `${box.y}%`,
+                                          width: `${box.width}%`,
+                                          height: `${box.height}%`,
+                                          backgroundColor: 'black',
+                                          opacity: 0.9,
+                                          border: '1px solid red'
+                                        }}
+                                      />
+                                    ))}
+
+                                    {/* Render current drawing box */}
+                                    {isDrawingRedact && currentRedactBox && (
+                                      <div 
+                                        style={{
+                                          position: 'absolute',
+                                          left: `${currentRedactBox.x}%`,
+                                          top: `${currentRedactBox.y}%`,
+                                          width: `${currentRedactBox.width}%`,
+                                          height: `${currentRedactBox.height}%`,
+                                          backgroundColor: 'rgba(0,0,0,0.5)',
+                                          border: '1px dashed red'
+                                        }}
+                                      />
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            )
+                          ) : currentView === 'tool-split' ? (
                             <>
                             <style>{`
                               /* Custom slim scrollbar for thumbnail grid */
@@ -1892,6 +4476,2298 @@ export default function PDFMasterDashboard() {
                               )}
                             </div>
                             </>
+                          ) : currentView === 'tool-extract' ? (
+                            <>
+                            <style>{`
+                              .slim-scrollbar::-webkit-scrollbar { width: 8px; }
+                              .slim-scrollbar::-webkit-scrollbar-track { background: var(--bg-search); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+                              body { overflow: hidden; }
+                              .extract-text-card {
+                                border: 1px solid var(--border-color);
+                                border-radius: 12px;
+                                padding: 12px;
+                                background-color: var(--bg-search);
+                                display: flex;
+                                flex-direction: column;
+                                align-items: center;
+                                gap: 10px;
+                                position: relative;
+                                cursor: pointer;
+                                transition: all 0.2s ease;
+                              }
+                              .extract-text-card:hover {
+                                transform: translateY(-2px);
+                                border-color: var(--primary);
+                                box-shadow: 0 4px 12px rgba(58, 134, 255, 0.1);
+                              }
+                              .extract-text-card.selected-for-text {
+                                border-color: var(--primary);
+                                background-color: rgba(58, 134, 255, 0.03);
+                              }
+                              .extract-text-card.selected-for-text::after {
+                                content: '📖';
+                                position: absolute;
+                                top: 50%;
+                                left: 50%;
+                                transform: translate(-50%, -50%);
+                                font-size: 2.5rem;
+                                z-index: 20;
+                                text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+                              }
+                              .extract-text-actions {
+                                position: absolute;
+                                top: 8px;
+                                right: 8px;
+                                display: flex;
+                                gap: 4px;
+                                z-index: 10;
+                              }
+                              .extract-text-action-btn {
+                                background: rgba(0, 0, 0, 0.75);
+                                border: none;
+                                border-radius: 6px;
+                                width: 28px;
+                                height: 28px;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                color: #fff;
+                                cursor: pointer;
+                                transition: background 0.2s;
+                              }
+                              .extract-text-action-btn:hover {
+                                background: var(--primary);
+                              }
+                            `}</style>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+                              <div style={{ display: 'flex', borderBottom: '1px solid var(--border-color)', gap: '16px', paddingBottom: '8px' }}>
+                                <button
+                                  className="btn"
+                                  style={{
+                                    background: 'transparent',
+                                    border: 'none',
+                                    color: 'var(--primary)',
+                                    fontWeight: 700,
+                                    borderBottom: '2px solid var(--primary)',
+                                    borderRadius: 0,
+                                    padding: '6px 12px'
+                                  }}
+                                >
+                                  Page Selection
+                                </button>
+                                {ocrText && (
+                                  <button
+                                    className="btn"
+                                    onClick={() => {
+                                      setTextModalContent(ocrText);
+                                      setTextModalTitle('Extracted Text');
+                                      setShowTextModal(true);
+                                    }}
+                                    style={{
+                                      background: 'transparent',
+                                      border: 'none',
+                                      color: 'var(--text-primary)',
+                                      fontWeight: 600,
+                                      borderRadius: 0,
+                                      padding: '6px 12px',
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      gap: '6px'
+                                    }}
+                                  >
+                                    <Sparkles size={14} style={{ color: 'var(--primary)' }} />
+                                    View Extracted Text Results
+                                  </button>
+                                )}
+                              </div>
+
+                              <div 
+                                className="slim-scrollbar"
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: `repeat(auto-fill, minmax(${thumbnailZoom}px, 1fr))`,
+                                  gap: '20px',
+                                  maxHeight: '420px',
+                                  overflowY: 'auto',
+                                  overflowX: 'hidden',
+                                  padding: '8px',
+                                  transition: 'grid-template-columns 0.2s ease',
+                                  alignContent: 'start'
+                                }}>
+                                {extractTextPages.length === 0 ? (
+                                  <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                                    <div className="spinner-circle" style={{ width: '32px', height: '32px', borderWidth: '3px', borderColor: 'var(--primary) transparent var(--primary) transparent', margin: '0 auto 16px' }}></div>
+                                    Loading pages...
+                                  </div>
+                                ) : (
+                                  extractTextPages.map((pageObj, idx) => {
+                                    const isSelected = extractTextRangeMode === 'all' || extractTextSelectedPages.has(pageObj.pageNum);
+                                    
+                                    return (
+                                      <div
+                                        key={`extract-text-page-${pageObj.pageNum}`}
+                                        className={`extract-text-card ${isSelected ? 'selected-for-text' : ''}`}
+                                        onClick={() => {
+                                          if (extractTextRangeMode === 'all') return;
+                                          
+                                          const newSelected = new Set(extractTextSelectedPages);
+                                          if (newSelected.has(pageObj.pageNum)) {
+                                            newSelected.delete(pageObj.pageNum);
+                                          } else {
+                                            newSelected.add(pageObj.pageNum);
+                                          }
+                                          setExtractTextSelectedPages(newSelected);
+                                          setExtractTextRange(formatPageRanges(Array.from(newSelected).sort((a, b) => a - b)));
+                                        }}
+                                        style={{
+                                          cursor: extractTextRangeMode === 'all' ? 'not-allowed' : 'pointer'
+                                        }}
+                                      >
+                                        {extractTextRangeMode !== 'all' && (
+                                          <div className="extract-text-actions">
+                                            <button
+                                              className="extract-text-action-btn"
+                                              title={isSelected ? "Deselect Page" : "Select Page"}
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                const newSelected = new Set(extractTextSelectedPages);
+                                                if (newSelected.has(pageObj.pageNum)) {
+                                                  newSelected.delete(pageObj.pageNum);
+                                                } else {
+                                                  newSelected.add(pageObj.pageNum);
+                                                }
+                                                setExtractTextSelectedPages(newSelected);
+                                                setExtractTextRange(formatPageRanges(Array.from(newSelected).sort((a, b) => a - b)));
+                                              }}
+                                              style={{
+                                                backgroundColor: isSelected ? 'var(--primary)' : 'rgba(0, 0, 0, 0.75)'
+                                              }}
+                                            >
+                                              {isSelected ? <Check size={14} /> : <Plus size={14} />}
+                                            </button>
+                                          </div>
+                                        )}
+
+                                        <div style={{
+                                          width: '100%',
+                                          aspectRatio: '1/1.414',
+                                          backgroundColor: '#fff',
+                                          border: '1px solid var(--border-color)',
+                                          borderRadius: '6px',
+                                          display: 'flex',
+                                          justifyContent: 'center',
+                                          alignItems: 'center',
+                                          overflow: 'hidden',
+                                          boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                                          position: 'relative'
+                                        }}>
+                                          <img 
+                                            src={pageObj.dataUrl} 
+                                            alt={`Page ${pageObj.pageNum}`} 
+                                            style={{ 
+                                              width: '100%', 
+                                              height: '100%', 
+                                              objectFit: 'cover',
+                                            }} 
+                                          />
+                                          <div style={{
+                                            position: 'absolute',
+                                            bottom: '8px',
+                                            left: '8px',
+                                            backgroundColor: isSelected ? 'var(--primary)' : 'rgba(0,0,0,0.6)',
+                                            color: '#fff',
+                                            padding: '2px 8px',
+                                            borderRadius: '10px',
+                                            fontSize: '0.75rem',
+                                            fontWeight: 600
+                                          }}>
+                                            {pageObj.pageNum}
+                                          </div>
+                                        </div>
+                                        
+                                        <span style={{
+                                          fontSize: '0.75rem',
+                                          fontWeight: 600,
+                                          color: isSelected ? 'var(--primary)' : 'var(--text-primary)',
+                                          textAlign: 'center',
+                                        }}>
+                                          {isSelected ? (extractTextRangeMode === 'all' ? 'Extracting (All)' : 'Selected') : `Page ${pageObj.pageNum}`}
+                                        </span>
+                                      </div>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            </div>
+                            </>
+                          ) : currentView === 'tool-extract-pages' ? (
+                            <>
+                            <style>{`
+                              .slim-scrollbar::-webkit-scrollbar { width: 8px; }
+                              .slim-scrollbar::-webkit-scrollbar-track { background: var(--bg-search); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+                              body { overflow: hidden; }
+                              .extract-card {
+                                border: 1px solid var(--border-color);
+                                border-radius: 12px;
+                                padding: 12px;
+                                background-color: var(--bg-search);
+                                display: flex;
+                                flex-direction: column;
+                                align-items: center;
+                                gap: 10px;
+                                position: relative;
+                                cursor: pointer;
+                                transition: all 0.2s ease;
+                              }
+                              .extract-card:hover {
+                                transform: translateY(-2px);
+                                border-color: #10b981;
+                                box-shadow: 0 4px 12px rgba(16, 185, 129, 0.1);
+                              }
+                              .extract-card.selected-for-extraction {
+                                border-color: #10b981;
+                                background-color: rgba(16, 185, 129, 0.03);
+                              }
+                              .extract-card.selected-for-extraction::after {
+                                content: '✅';
+                                position: absolute;
+                                top: 50%;
+                                left: 50%;
+                                transform: translate(-50%, -50%);
+                                font-size: 2.5rem;
+                                z-index: 20;
+                                text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+                              }
+                              .extract-actions {
+                                position: absolute;
+                                top: 8px;
+                                right: 8px;
+                                display: flex;
+                                gap: 4px;
+                                z-index: 10;
+                              }
+                              .extract-action-btn {
+                                background: rgba(0, 0, 0, 0.75);
+                                border: none;
+                                border-radius: 6px;
+                                width: 28px;
+                                height: 28px;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                color: #fff;
+                                cursor: pointer;
+                                transition: background 0.2s;
+                              }
+                              .extract-action-btn:hover {
+                                background: #10b981;
+                              }
+                            `}</style>
+                            <div 
+                              className="slim-scrollbar"
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: `repeat(auto-fill, minmax(${thumbnailZoom}px, 1fr))`,
+                                gap: '20px',
+                                maxHeight: '480px',
+                                overflowY: 'auto',
+                                overflowX: 'hidden',
+                                padding: '8px',
+                                transition: 'grid-template-columns 0.2s ease',
+                                alignContent: 'start'
+                              }}>
+                              {extractPdfPages.length === 0 ? (
+                                <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                                  <div className="spinner-circle" style={{ width: '32px', height: '32px', borderWidth: '3px', borderColor: 'var(--primary) transparent var(--primary) transparent', margin: '0 auto 16px' }}></div>
+                                  Loading pages...
+                                </div>
+                              ) : (
+                                extractPdfPages.map((pageObj, idx) => {
+                                  const isSelected = extractPagesMode === 'all' || extractSelectedPages.has(pageObj.pageNum);
+                                  
+                                  return (
+                                    <div
+                                      key={`extract-page-${pageObj.pageNum}`}
+                                      className={`extract-card ${isSelected ? 'selected-for-extraction' : ''}`}
+                                      onClick={() => {
+                                        if (extractPagesMode === 'all') return;
+                                        
+                                        const newSelected = new Set(extractSelectedPages);
+                                        if (newSelected.has(pageObj.pageNum)) {
+                                          newSelected.delete(pageObj.pageNum);
+                                        } else {
+                                          newSelected.add(pageObj.pageNum);
+                                        }
+                                        setExtractSelectedPages(newSelected);
+                                        setExtractPagesRange(formatPageRanges(Array.from(newSelected).sort((a, b) => a - b)));
+                                      }}
+                                      style={{
+                                        cursor: extractPagesMode === 'all' ? 'not-allowed' : 'pointer'
+                                      }}
+                                    >
+                                      {extractPagesMode !== 'all' && (
+                                        <div className="extract-actions">
+                                          <button
+                                            className="extract-action-btn"
+                                            title={isSelected ? "Deselect Page" : "Select Page"}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              const newSelected = new Set(extractSelectedPages);
+                                              if (newSelected.has(pageObj.pageNum)) {
+                                                newSelected.delete(pageObj.pageNum);
+                                              } else {
+                                                newSelected.add(pageObj.pageNum);
+                                              }
+                                              setExtractSelectedPages(newSelected);
+                                              setExtractPagesRange(formatPageRanges(Array.from(newSelected).sort((a, b) => a - b)));
+                                            }}
+                                            style={{
+                                              backgroundColor: isSelected ? '#10b981' : 'rgba(0, 0, 0, 0.75)'
+                                            }}
+                                          >
+                                            {isSelected ? <Check size={14} /> : <Plus size={14} />}
+                                          </button>
+                                        </div>
+                                      )}
+
+                                      <div style={{
+                                        width: '100%',
+                                        aspectRatio: '1/1.414',
+                                        backgroundColor: '#fff',
+                                        border: '1px solid var(--border-color)',
+                                        borderRadius: '6px',
+                                        display: 'flex',
+                                        justifyContent: 'center',
+                                        alignItems: 'center',
+                                        overflow: 'hidden',
+                                        boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                                        position: 'relative'
+                                      }}>
+                                        <img 
+                                          src={pageObj.dataUrl} 
+                                          alt={`Page ${pageObj.pageNum}`} 
+                                          style={{ 
+                                            width: '100%', 
+                                            height: '100%', 
+                                            objectFit: 'cover',
+                                          }} 
+                                        />
+                                        <div style={{
+                                          position: 'absolute',
+                                          bottom: '8px',
+                                          left: '8px',
+                                          backgroundColor: isSelected ? '#10b981' : 'rgba(0,0,0,0.6)',
+                                          color: '#fff',
+                                          padding: '2px 8px',
+                                          borderRadius: '10px',
+                                          fontSize: '0.75rem',
+                                          fontWeight: 600
+                                        }}>
+                                          {pageObj.pageNum}
+                                        </div>
+                                      </div>
+                                      
+                                      <span style={{
+                                        fontSize: '0.75rem',
+                                        fontWeight: 600,
+                                        color: isSelected ? '#10b981' : 'var(--text-primary)',
+                                        textAlign: 'center',
+                                      }}>
+                                        {isSelected ? (extractPagesMode === 'all' ? 'Split (All)' : 'Extracting') : `Page ${pageObj.pageNum}`}
+                                      </span>
+                                    </div>
+                                  );
+                                })
+                              )}
+                            </div>
+                            </>
+                          ) : currentView === 'tool-remove-pages' ? (
+                            <>
+                            <style>{`
+                              .slim-scrollbar::-webkit-scrollbar { width: 8px; }
+                              .slim-scrollbar::-webkit-scrollbar-track { background: var(--bg-search); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+                              body { overflow: hidden; }
+                              .remove-card {
+                                border: 1px solid var(--border-color);
+                                border-radius: 12px;
+                                padding: 12px;
+                                background-color: var(--bg-search);
+                                display: flex;
+                                flex-direction: column;
+                                align-items: center;
+                                gap: 10px;
+                                position: relative;
+                                cursor: pointer;
+                                transition: all 0.2s ease;
+                              }
+                              .remove-card:hover {
+                                transform: translateY(-2px);
+                                border-color: #ef4444;
+                                box-shadow: 0 4px 12px rgba(239, 68, 68, 0.1);
+                              }
+                              .remove-card.selected-for-deletion {
+                                border-color: #ef4444;
+                                opacity: 0.65;
+                              }
+                              .remove-card.selected-for-deletion::after {
+                                content: '❌';
+                                position: absolute;
+                                top: 50%;
+                                left: 50%;
+                                transform: translate(-50%, -50%);
+                                font-size: 2.5rem;
+                                z-index: 20;
+                                text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+                              }
+                              .remove-actions {
+                                position: absolute;
+                                top: 8px;
+                                right: 8px;
+                                display: flex;
+                                gap: 4px;
+                                z-index: 10;
+                              }
+                              .action-btn {
+                                background: rgba(0, 0, 0, 0.75);
+                                border: none;
+                                border-radius: 6px;
+                                width: 28px;
+                                height: 28px;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                color: #fff;
+                                cursor: pointer;
+                                transition: background 0.2s;
+                              }
+                              .action-btn:hover {
+                                background: #ef4444;
+                              }
+                            `}</style>
+                            <div 
+                              className="slim-scrollbar"
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: `repeat(auto-fill, minmax(${thumbnailZoom}px, 1fr))`,
+                                gap: '20px',
+                                maxHeight: '480px',
+                                overflowY: 'auto',
+                                overflowX: 'hidden',
+                                padding: '8px',
+                                transition: 'grid-template-columns 0.2s ease',
+                                alignContent: 'start'
+                              }}>
+                              {removePdfPages.length === 0 ? (
+                                <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                                  <div className="spinner-circle" style={{ width: '32px', height: '32px', borderWidth: '3px', borderColor: 'var(--primary) transparent var(--primary) transparent', margin: '0 auto 16px' }}></div>
+                                  Loading pages...
+                                </div>
+                              ) : (
+                                removePdfPages.map((pageObj, idx) => {
+                                  const isSelected = removeSelectedPages.has(pageObj.pageNum);
+                                  
+                                  return (
+                                    <div
+                                      key={`remove-page-${pageObj.pageNum}`}
+                                      className={`remove-card ${isSelected ? 'selected-for-deletion' : ''}`}
+                                      onClick={() => {
+                                        const newSelected = new Set(removeSelectedPages);
+                                        if (newSelected.has(pageObj.pageNum)) {
+                                          newSelected.delete(pageObj.pageNum);
+                                        } else {
+                                          if (newSelected.size >= removePdfPages.length - 1) {
+                                            alert("A PDF must contain at least 1 page. You cannot delete all pages!");
+                                            return;
+                                          }
+                                          newSelected.add(pageObj.pageNum);
+                                        }
+                                        setRemoveSelectedPages(newSelected);
+                                        setRemovePagesRange(formatPageRanges(Array.from(newSelected).sort((a, b) => a - b)));
+                                      }}
+                                    >
+                                      <div className="remove-actions">
+                                        <button
+                                          className="action-btn"
+                                          title={isSelected ? "Keep Page" : "Remove Page"}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            const newSelected = new Set(removeSelectedPages);
+                                            if (newSelected.has(pageObj.pageNum)) {
+                                              newSelected.delete(pageObj.pageNum);
+                                            } else {
+                                              if (newSelected.size >= removePdfPages.length - 1) {
+                                                alert("A PDF must contain at least 1 page. You cannot delete all pages!");
+                                                return;
+                                              }
+                                              newSelected.add(pageObj.pageNum);
+                                            }
+                                            setRemoveSelectedPages(newSelected);
+                                            setRemovePagesRange(formatPageRanges(Array.from(newSelected).sort((a, b) => a - b)));
+                                          }}
+                                          style={{
+                                            backgroundColor: isSelected ? '#10b981' : 'rgba(0, 0, 0, 0.75)'
+                                          }}
+                                        >
+                                          {isSelected ? <Check size={14} /> : <Trash2 size={14} />}
+                                        </button>
+                                      </div>
+
+                                      <div style={{
+                                        width: '100%',
+                                        aspectRatio: '1/1.414',
+                                        backgroundColor: '#fff',
+                                        border: '1px solid var(--border-color)',
+                                        borderRadius: '6px',
+                                        display: 'flex',
+                                        justifyContent: 'center',
+                                        alignItems: 'center',
+                                        overflow: 'hidden',
+                                        boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                                        position: 'relative'
+                                      }}>
+                                        <img 
+                                          src={pageObj.dataUrl} 
+                                          alt={`Page ${pageObj.pageNum}`} 
+                                          style={{ 
+                                            width: '100%', 
+                                            height: '100%', 
+                                            objectFit: 'cover',
+                                          }} 
+                                        />
+                                        <div style={{
+                                          position: 'absolute',
+                                          bottom: '8px',
+                                          left: '8px',
+                                          backgroundColor: isSelected ? '#ef4444' : 'rgba(0,0,0,0.6)',
+                                          color: '#fff',
+                                          padding: '2px 8px',
+                                          borderRadius: '10px',
+                                          fontSize: '0.75rem',
+                                          fontWeight: 600
+                                        }}>
+                                          {pageObj.pageNum}
+                                        </div>
+                                      </div>
+                                      
+                                      <span style={{
+                                        fontSize: '0.75rem',
+                                        fontWeight: 600,
+                                        color: isSelected ? '#ef4444' : 'var(--text-primary)',
+                                        textAlign: 'center',
+                                      }}>
+                                        {isSelected ? 'Removing' : `Page ${pageObj.pageNum}`}
+                                      </span>
+                                    </div>
+                                  );
+                                })
+                              )}
+                            </div>
+                            </>
+                          ) : currentView === 'tool-rearrange' ? (
+                            <>
+                            <style>{`
+                              /* Custom slim scrollbar for thumbnail grid */
+                              .slim-scrollbar::-webkit-scrollbar { width: 8px; }
+                              .slim-scrollbar::-webkit-scrollbar-track { background: var(--bg-search); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+                              body { overflow: hidden; }
+                              .rearrange-card {
+                                border: 1px solid var(--border-color);
+                                border-radius: 12px;
+                                padding: 12px;
+                                background-color: var(--bg-search);
+                                display: flex;
+                                flex-direction: column;
+                                align-items: center;
+                                gap: 10px;
+                                position: relative;
+                                cursor: grab;
+                                transition: all 0.2s ease;
+                              }
+                              .rearrange-card:active {
+                                cursor: grabbing;
+                                opacity: 0.6;
+                              }
+                              .rearrange-card:hover {
+                                transform: translateY(-2px);
+                                border-color: var(--primary);
+                                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+                              }
+                              .rearrange-actions {
+                                position: absolute;
+                                top: 8px;
+                                right: 8px;
+                                display: flex;
+                                gap: 4px;
+                                opacity: 0;
+                                transition: opacity 0.2s ease;
+                                z-index: 10;
+                              }
+                              .rearrange-card:hover .rearrange-actions {
+                                opacity: 1;
+                              }
+                              .action-btn {
+                                background: rgba(0, 0, 0, 0.75);
+                                border: none;
+                                border-radius: 6px;
+                                width: 28px;
+                                height: 28px;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                color: #fff;
+                                cursor: pointer;
+                                transition: background 0.2s;
+                              }
+                              .action-btn:hover {
+                                background: var(--primary);
+                              }
+                            `}</style>
+                            <div 
+                              className="slim-scrollbar"
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: `repeat(auto-fill, minmax(${thumbnailZoom}px, 1fr))`,
+                                gap: '20px',
+                                maxHeight: '480px',
+                                overflowY: 'auto',
+                                overflowX: 'hidden',
+                                padding: '8px',
+                                transition: 'grid-template-columns 0.2s ease',
+                                alignContent: 'start'
+                              }}>
+                              {rearrangePdfPages.length === 0 ? (
+                                <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                                  <div className="spinner-circle" style={{ width: '32px', height: '32px', borderWidth: '3px', borderColor: 'var(--primary) transparent var(--primary) transparent', margin: '0 auto 16px' }}></div>
+                                  Loading pages...
+                                </div>
+                              ) : rearrangePageOrder.length === 0 ? (
+                                <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                                  No pages left in the document. Click "Reset Order" in settings to start over.
+                                </div>
+                              ) : (
+                                rearrangePageOrder.map((item, idx) => {
+                                  const pageObj = rearrangePdfPages.find(p => p.pageNum === item.pageNum);
+                                  const rot = rearrangePageRotations[item.pageNum] || 0;
+                                  
+                                  return (
+                                    <div
+                                      key={item.id}
+                                      className="rearrange-card"
+                                      draggable="true"
+                                      onDragStart={(e) => handleRearrangeDragStart(e, idx)}
+                                      onDragOver={(e) => e.preventDefault()}
+                                      onDrop={(e) => handleRearrangeDrop(e, idx)}
+                                    >
+                                      {/* Action buttons on hover */}
+                                      <div className="rearrange-actions">
+                                        <button
+                                          className="action-btn"
+                                          title="Rotate Page"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setRearrangePageRotations(prev => ({
+                                              ...prev,
+                                              [item.pageNum]: ((prev[item.pageNum] || 0) + 90) % 360
+                                            }));
+                                          }}
+                                        >
+                                          <RefreshCw size={14} />
+                                        </button>
+                                        <button
+                                          className="action-btn"
+                                          title="Remove Page"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setRearrangePageOrder(prev => prev.filter((_, i) => i !== idx));
+                                          }}
+                                        >
+                                          <Trash2 size={14} />
+                                        </button>
+                                      </div>
+
+                                      {/* Thumbnail image */}
+                                      <div style={{
+                                        width: '100%',
+                                        aspectRatio: '1/1.414',
+                                        backgroundColor: '#fff',
+                                        border: '1px solid var(--border-color)',
+                                        borderRadius: '6px',
+                                        display: 'flex',
+                                        justifyContent: 'center',
+                                        alignItems: 'center',
+                                        overflow: 'hidden',
+                                        boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                                        position: 'relative'
+                                      }}>
+                                        {pageObj && (
+                                          <img 
+                                            src={pageObj.dataUrl} 
+                                            alt={`Page ${item.pageNum}`} 
+                                            style={{ 
+                                              width: '100%', 
+                                              height: '100%', 
+                                              objectFit: 'cover',
+                                              transform: `rotate(${rot}deg)`,
+                                              transition: 'transform 0.3s ease'
+                                            }} 
+                                          />
+                                        )}
+                                        {/* Position badge */}
+                                        <div style={{
+                                          position: 'absolute',
+                                          bottom: '8px',
+                                          left: '8px',
+                                          backgroundColor: 'var(--primary)',
+                                          color: '#ffffff',
+                                          padding: '2px 8px',
+                                          borderRadius: '10px',
+                                          fontSize: '0.75rem',
+                                          fontWeight: 'bold',
+                                          boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                                        }}>
+                                          #{idx + 1}
+                                        </div>
+                                      </div>
+
+                                      {/* Metadata label */}
+                                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+                                        <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                          Original Page {item.pageNum}
+                                        </span>
+                                        {rot !== 0 && (
+                                          <span style={{ fontSize: '0.7rem', color: 'var(--primary)', fontWeight: 500 }}>
+                                            Rotated {rot}°
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      {/* Arrow buttons for mobile or manual moving */}
+                                      <div style={{ display: 'flex', gap: '6px', width: '100%', marginTop: '4px' }}>
+                                        <button
+                                          disabled={idx === 0}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setRearrangePageOrder(prev => {
+                                              const updated = [...prev];
+                                              const temp = updated[idx];
+                                              updated[idx] = updated[idx - 1];
+                                              updated[idx - 1] = temp;
+                                              return updated;
+                                            });
+                                          }}
+                                          style={{
+                                            flex: 1,
+                                            padding: '4px',
+                                            borderRadius: '4px',
+                                            border: '1px solid var(--border-color)',
+                                            background: 'var(--bg-search)',
+                                            color: 'var(--text-primary)',
+                                            cursor: idx === 0 ? 'not-allowed' : 'pointer',
+                                            opacity: idx === 0 ? 0.4 : 1,
+                                            fontSize: '0.75rem',
+                                            display: 'flex',
+                                            justifyContent: 'center'
+                                          }}
+                                          title="Move Left"
+                                        >
+                                          <ChevronLeft size={14} />
+                                        </button>
+                                        <button
+                                          disabled={idx === rearrangePageOrder.length - 1}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setRearrangePageOrder(prev => {
+                                              const updated = [...prev];
+                                              const temp = updated[idx];
+                                              updated[idx] = updated[idx + 1];
+                                              updated[idx + 1] = temp;
+                                              return updated;
+                                            });
+                                          }}
+                                          style={{
+                                            flex: 1,
+                                            padding: '4px',
+                                            borderRadius: '4px',
+                                            border: '1px solid var(--border-color)',
+                                            background: 'var(--bg-search)',
+                                            color: 'var(--text-primary)',
+                                            cursor: idx === rearrangePageOrder.length - 1 ? 'not-allowed' : 'pointer',
+                                            opacity: idx === rearrangePageOrder.length - 1 ? 0.4 : 1,
+                                            fontSize: '0.75rem',
+                                            display: 'flex',
+                                            justifyContent: 'center'
+                                          }}
+                                          title="Move Right"
+                                        >
+                                          <ChevronRight size={14} />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })
+                              )}
+                            </div>
+                            </>
+                          ) : currentView === 'tool-compress' ? (
+                            <>
+                            <style>{`
+                              .slim-scrollbar::-webkit-scrollbar { width: 8px; }
+                              .slim-scrollbar::-webkit-scrollbar-track { background: var(--bg-search); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+                              .compress-page-card {
+                                border: 1px solid var(--border-color);
+                                border-radius: 12px;
+                                padding: 12px;
+                                background-color: var(--bg-search);
+                                display: flex;
+                                flex-direction: column;
+                                align-items: center;
+                                gap: 10px;
+                                position: relative;
+                                transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                              }
+                              .compress-page-card:hover {
+                                transform: translateY(-2px);
+                                border-color: var(--primary);
+                                box-shadow: 0 8px 20px rgba(58, 134, 255, 0.15);
+                              }
+                            `}</style>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+                              {/* File tabs if multiple files exist */}
+                              {selectedFiles.length > 1 && (
+                                <div style={{ 
+                                  display: 'flex', 
+                                  gap: '8px', 
+                                  overflowX: 'auto', 
+                                  paddingBottom: '8px',
+                                  borderBottom: '1px solid var(--border-color)',
+                                  width: '100%',
+                                  msOverflowStyle: 'none',
+                                  scrollbarWidth: 'none'
+                                }}>
+                                  {selectedFiles.map((file, idx) => {
+                                    const isActive = compressMode === 'individual' ? activeIndividualIndex === idx : idx === 0;
+                                    return (
+                                      <button
+                                        key={idx}
+                                        onClick={() => {
+                                          if (!isProcessing) {
+                                            setCompressMode('individual');
+                                            setActiveIndividualIndex(idx);
+                                            if (successResult) setSuccessResult(null);
+                                          }
+                                        }}
+                                        style={{
+                                          padding: '8px 16px',
+                                          borderRadius: '20px',
+                                          border: isActive ? '1px solid var(--primary)' : '1px solid var(--border-color)',
+                                          backgroundColor: isActive ? 'rgba(58, 134, 255, 0.08)' : 'var(--bg-search)',
+                                          color: isActive ? 'var(--primary)' : 'var(--text-muted)',
+                                          fontSize: '0.75rem',
+                                          fontWeight: 600,
+                                          whiteSpace: 'nowrap',
+                                          cursor: 'pointer',
+                                          transition: 'all 0.2s ease',
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          gap: '6px',
+                                          flexShrink: 0
+                                        }}
+                                      >
+                                        <FileText size={12} />
+                                        <span>{file.name}</span>
+                                        <span style={{ fontSize: '0.65rem', opacity: 0.7 }}>({(file.size / 1024).toFixed(0)} KB)</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              {/* Live Compression Quality Controller Banner */}
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '12px 16px',
+                                backgroundColor: 'var(--bg-search)',
+                                borderRadius: '10px',
+                                border: '1px solid var(--border-color)',
+                                flexWrap: 'wrap',
+                                gap: '8px'
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <Sparkles size={16} style={{ color: 'var(--primary)' }} />
+                                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    Live Quality Preview (Simulated)
+                                  </span>
+                                </div>
+                                <span style={{
+                                  fontSize: '0.75rem',
+                                  fontWeight: 700,
+                                  color: (compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio) >= 65 ? '#ef4444' : (compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio) >= 40 ? 'var(--primary)' : '#10b981'
+                                }}>
+                                  {(compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio) >= 65 ? '🔴 Low Quality (High Comp.)' : (compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio) >= 40 ? '🔵 Recommended Quality' : '🟢 High Quality (Low Comp.)'}
+                                </span>
+                              </div>
+
+                              {/* Pages Grid */}
+                              <div 
+                                className="slim-scrollbar"
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: `repeat(auto-fill, minmax(${thumbnailZoom}px, 1fr))`,
+                                  gap: '20px',
+                                  maxHeight: '480px',
+                                  overflowY: 'auto',
+                                  overflowX: 'hidden',
+                                  padding: '8px',
+                                  transition: 'grid-template-columns 0.2s ease',
+                                  alignContent: 'start',
+                                  width: '100%'
+                                }}>
+                                {compressPdfPages.length === 0 ? (
+                                  <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                                    <div className="spinner-circle" style={{ width: '32px', height: '32px', borderWidth: '3px', borderColor: 'var(--primary) transparent var(--primary) transparent', margin: '0 auto 16px' }}></div>
+                                    Loading live preview pages...
+                                  </div>
+                                ) : (
+                                  compressPdfPages.map((page, idx) => {
+                                    const activeRatio = compressMode === 'individual' ? (individualRatios[activeIndividualIndex] ?? 40) : compressRatio;
+                                    
+                                    // Live simulation filter:
+                                    const blurAmt = activeRatio >= 65 ? 1.0 : activeRatio >= 45 ? 0.5 : 0;
+                                    const opacityAmt = activeRatio >= 65 ? 0.88 : activeRatio >= 45 ? 0.95 : 1;
+                                    
+                                    const fileObj = compressMode === 'individual' ? (selectedFiles[activeIndividualIndex] || selectedFiles[0]) : selectedFiles[0];
+                                    const totalPageCount = compressPdfPages.length;
+                                    const origPageSize = fileObj ? (fileObj.size / totalPageCount) : 0;
+                                    const estPageSize = origPageSize * (1 - (activeRatio / 100));
+
+                                    return (
+                                      <div
+                                        key={idx}
+                                        className="compress-page-card"
+                                      >
+                                        <div style={{
+                                          width: '100%',
+                                          aspectRatio: '1/1.414',
+                                          backgroundColor: '#fff',
+                                          border: '1px solid var(--border-color)',
+                                          borderRadius: '6px',
+                                          display: 'flex',
+                                          justifyContent: 'center',
+                                          alignItems: 'center',
+                                          overflow: 'hidden',
+                                          boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                                          position: 'relative'
+                                        }}>
+                                          <img 
+                                            src={page.dataUrl} 
+                                            alt={`Page ${page.pageNum}`} 
+                                            style={{ 
+                                              width: '100%', 
+                                              height: '100%', 
+                                              objectFit: 'cover',
+                                              filter: `blur(${blurAmt}px)`,
+                                              opacity: opacityAmt,
+                                              transition: 'filter 0.3s ease, opacity 0.3s ease'
+                                            }} 
+                                          />
+                                          <div style={{
+                                            position: 'absolute',
+                                            bottom: '8px',
+                                            left: '8px',
+                                            backgroundColor: 'var(--primary)',
+                                            color: '#ffffff',
+                                            padding: '2px 8px',
+                                            borderRadius: '10px',
+                                            fontSize: '0.75rem',
+                                            fontWeight: 'bold',
+                                            boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+                                            zIndex: 2
+                                          }}>
+                                            #{page.pageNum}
+                                          </div>
+                                        </div>
+                                        
+                                        <div style={{
+                                          display: 'flex',
+                                          flexDirection: 'column',
+                                          gap: '4px',
+                                          width: '100%',
+                                          fontSize: '0.7rem',
+                                          textAlign: 'center'
+                                        }}>
+                                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                                            Page {page.pageNum}
+                                          </span>
+                                          <span style={{ color: 'var(--text-muted)' }}>
+                                            Original: {(origPageSize / 1024).toFixed(0)} KB
+                                          </span>
+                                          <span style={{ color: 'var(--primary)', fontWeight: 700 }}>
+                                            Est. Compressed: {(estPageSize / 1024).toFixed(0)} KB
+                                          </span>
+                                        </div>
+                                      </div>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            </div>
+                            </>
+                          ) : currentView === 'tool-ocr' ? (
+                            <>
+                            <style>{`
+                              .slim-scrollbar::-webkit-scrollbar { width: 8px; }
+                              .slim-scrollbar::-webkit-scrollbar-track { background: var(--bg-search); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+                              @keyframes ocrLaserSweep {
+                                0% { top: 0%; opacity: 0; }
+                                5% { opacity: 1; }
+                                95% { opacity: 1; }
+                                100% { top: 100%; opacity: 0; }
+                              }
+                            `}</style>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+                              {/* OCR Scanner Info Banner */}
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '12px 16px',
+                                backgroundColor: 'var(--bg-search)',
+                                borderRadius: '10px',
+                                border: '1px solid var(--border-color)',
+                                flexWrap: 'wrap',
+                                gap: '8px'
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <Sparkles size={16} style={{ color: 'var(--primary)' }} />
+                                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    Live OCR Preview ({selectedFiles.length} {selectedFiles.length === 1 ? 'Image' : 'Images'})
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.75rem' }}>
+                                  <span style={{ color: 'var(--text-muted)' }}>Language: <strong style={{ color: 'var(--text-primary)', textTransform: 'uppercase' }}>{ocrLanguage}</strong></span>
+                                  {ocrAiCleanup && (
+                                    <>
+                                      <span style={{ color: 'var(--border-color)' }}>|</span>
+                                      <span style={{ color: 'var(--primary)', fontWeight: 700 }}>✨ AI Enhancement Active</span>
+                                    </>
+                                  )}
+                                  {ocrSmartExtract && (
+                                    <>
+                                      <span style={{ color: 'var(--border-color)' }}>|</span>
+                                      <span style={{ color: '#10b981', fontWeight: 700 }}>🧠 Smart Extraction Active</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Grid of OCR Pages */}
+                              <div 
+                                className="slim-scrollbar"
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: `repeat(auto-fill, minmax(${thumbnailZoom}px, 1fr))`,
+                                  gap: '20px',
+                                  maxHeight: '480px',
+                                  overflowY: 'auto',
+                                  overflowX: 'hidden',
+                                  padding: '8px',
+                                  transition: 'grid-template-columns 0.2s ease',
+                                  alignContent: 'start',
+                                  width: '100%'
+                                }}>
+                                {selectedFiles.map((file, idx) => (
+                                  <OcrPageCard 
+                                    key={idx}
+                                    file={file}
+                                    index={idx}
+                                    aiCleanup={ocrAiCleanup}
+                                    smartExtract={ocrSmartExtract}
+                                    onRemove={() => removeFile(idx)}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                            </>
+                          ) : currentView === 'tool-images-to-pdf' ? (
+                            <>
+                            <style>{`
+                              .slim-scrollbar::-webkit-scrollbar { width: 8px; }
+                              .slim-scrollbar::-webkit-scrollbar-track { background: var(--bg-search); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+                            `}</style>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+                              {/* Images to PDF Info Banner */}
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '12px 16px',
+                                backgroundColor: 'var(--bg-search)',
+                                borderRadius: '10px',
+                                border: '1px solid var(--border-color)',
+                                flexWrap: 'wrap',
+                                gap: '8px'
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <Sparkles size={16} style={{ color: 'var(--primary)' }} />
+                                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    Live PDF Layout Preview ({selectedFiles.length} {selectedFiles.length === 1 ? 'Image' : 'Images'})
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                  <span>Page Size: <strong style={{ color: 'var(--text-primary)', textTransform: 'uppercase' }}>{imgToPdfPageSize}</strong></span>
+                                  <span>|</span>
+                                  <span>Orientation: <strong style={{ color: 'var(--text-primary)', textTransform: 'capitalize' }}>{imgToPdfOrientation}</strong></span>
+                                  <span>|</span>
+                                  <span>Margin: <strong style={{ color: 'var(--text-primary)', textTransform: 'capitalize' }}>{imgToPdfMargin}</strong></span>
+                                  <span>|</span>
+                                  <span>Fit: <strong style={{ color: 'var(--text-primary)', textTransform: 'capitalize' }}>{imgToPdfFit}</strong></span>
+                                </div>
+                              </div>
+
+                              {/* Grid of Images */}
+                              <div 
+                                className="slim-scrollbar"
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: `repeat(auto-fill, minmax(${thumbnailZoom}px, 1fr))`,
+                                  gap: '20px',
+                                  maxHeight: '480px',
+                                  overflowY: 'auto',
+                                  overflowX: 'hidden',
+                                  padding: '8px',
+                                  transition: 'grid-template-columns 0.2s ease',
+                                  alignContent: 'start',
+                                  width: '100%'
+                                }}>
+                                {selectedFiles.map((file, idx) => (
+                                  <ImageToPdfPageCard 
+                                    key={idx}
+                                    file={file}
+                                    index={idx}
+                                    pageSize={imgToPdfPageSize}
+                                    orientation={imgToPdfOrientation}
+                                    margin={imgToPdfMargin}
+                                    imageFit={imgToPdfFit}
+                                    onRemove={() => removeFile(idx)}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                            </>
+                          ) : ['tool-pdf-to-word', 'tool-pdf-to-powerpoint', 'tool-pdf-to-excel', 'tool-pdf-to-pdfa', 'pdf-to-image', 'tool-watermark', 'tool-page-numbers', 'tool-crop', 'tool-pdf-forms', 'tool-sign', 'tool-protect', 'tool-unlock', 'tool-compare', 'tool-translate', 'tool-summarize', 'tool-extract', 'tool-chat'].includes(currentView) ? (
+                            <>
+                            <style>{`
+                              .slim-scrollbar::-webkit-scrollbar { width: 8px; }
+                              .slim-scrollbar::-webkit-scrollbar-track { background: var(--bg-search); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+                              @keyframes convertOverlayPulse {
+                                0% { transform: scale(1) translate(0, 0); opacity: 0.8; }
+                                50% { transform: scale(1.05) translate(4px, -4px); opacity: 1; }
+                                100% { transform: scale(1) translate(0, 0); opacity: 0.8; }
+                              }
+                              .convert-transform-overlay {
+                                animation: convertOverlayPulse 2.5s infinite ease-in-out;
+                              }
+                            `}</style>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+                              {/* Convert From PDF Info Banner */}
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '12px 16px',
+                                backgroundColor: 'var(--bg-search)',
+                                borderRadius: '10px',
+                                border: '1px solid var(--border-color)',
+                                flexWrap: 'wrap',
+                                gap: '8px'
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <Sparkles size={16} style={{ color: 'var(--primary)' }} />
+                                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    Live Document Breakdown ({convertFromPdfPages.length} {convertFromPdfPages.length === 1 ? 'Page' : 'Pages'})
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.75rem' }}>
+                                  <span style={{ color: 'var(--text-muted)' }}>Source: <strong style={{ color: 'var(--text-primary)' }}>PDF Layout</strong></span>
+                                  <span style={{ color: 'var(--border-color)' }}>|</span>
+                                  <span style={{ color: 'var(--text-muted)' }}>Target: <strong style={{ color: 'var(--primary)' }}>
+                                    {currentView === 'tool-pdf-to-word' ? 'MS Word (.docx)' :
+                                     currentView === 'tool-pdf-to-powerpoint' ? 'PowerPoint (.pptx)' :
+                                     currentView === 'tool-pdf-to-excel' ? 'MS Excel (.xlsx)' :
+                                     currentView === 'pdf-to-image' ? `${pdfToImgFormat.toUpperCase()} Images` :
+                                     currentView === 'tool-watermark' ? 'Watermarked PDF' :
+                                     currentView === 'tool-page-numbers' ? 'Numbered PDF' :
+                                     currentView === 'tool-crop' ? 'Cropped PDF' :
+                                     currentView === 'tool-pdf-forms' ? 'Interactive Form PDF' :
+                                     currentView === 'tool-sign' ? 'Signed PDF' :
+                                     currentView === 'tool-protect' ? 'Encrypted PDF' :
+                                     currentView === 'tool-unlock' ? 'Unlocked PDF' :
+                                     currentView === 'tool-compare' ? 'Compared PDF' : 'PDF/A (ISO Standard)'}
+                                  </strong></span>
+                                </div>
+                              </div>
+
+                              {/* Grid of parsed PDF Pages */}
+                              <div 
+                                className="slim-scrollbar"
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: `repeat(auto-fill, minmax(${thumbnailZoom}px, 1fr))`,
+                                  gap: '20px',
+                                  maxHeight: '480px',
+                                  overflowY: 'auto',
+                                  overflowX: 'hidden',
+                                  padding: '8px',
+                                  transition: 'grid-template-columns 0.2s ease',
+                                  alignContent: 'start',
+                                  width: '100%'
+                                }}>
+                                {convertFromPdfPages.map((page, idx) => {
+                                  // Customize brand styles
+                                  let brandColor = 'var(--primary)';
+                                  let brandLabel = 'WORD';
+                                  let brandIcon = <FileText size={12} />;
+                                  
+                                  if (currentView === 'tool-pdf-to-word') {
+                                    brandColor = '#2b579a';
+                                    brandLabel = 'DOCX';
+                                    brandIcon = <FileText size={12} />;
+                                  } else if (currentView === 'tool-pdf-to-powerpoint') {
+                                    brandColor = '#d24726';
+                                    brandLabel = 'PPTX';
+                                    brandIcon = <Presentation size={12} />;
+                                  } else if (currentView === 'tool-pdf-to-excel') {
+                                    brandColor = '#217346';
+                                    brandLabel = 'XLSX';
+                                    brandIcon = <Table size={12} />;
+                                  } else if (currentView === 'tool-pdf-to-pdfa') {
+                                    brandColor = '#4b5563';
+                                    brandLabel = 'PDF/A';
+                                    brandIcon = <FileCheck size={12} />;
+                                  } else if (currentView === 'pdf-to-image') {
+                                    brandColor = 'var(--color-image)';
+                                    brandLabel = pdfToImgFormat.toUpperCase();
+                                    brandIcon = <ImageIcon size={12} />;
+                                  } else if (currentView === 'tool-watermark') {
+                                    brandColor = '#8e44ad';
+                                    brandLabel = 'WATERMARK';
+                                    brandIcon = <Sliders size={12} />;
+                                  } else if (currentView === 'tool-page-numbers') {
+                                    brandColor = '#e67e22';
+                                    brandLabel = 'NUMBERS';
+                                    brandIcon = <FileDigit size={12} />;
+                                  } else if (currentView === 'tool-crop') {
+                                    brandColor = '#16a085';
+                                    brandLabel = 'CROP';
+                                    brandIcon = <Crop size={12} />;
+                                  } else if (currentView === 'tool-pdf-forms') {
+                                    brandColor = '#2980b9';
+                                    brandLabel = 'FORMS';
+                                    brandIcon = <Grid size={12} />;
+                                  } else if (currentView === 'tool-sign') {
+                                    brandColor = '#27ae60';
+                                    brandLabel = 'SIGN';
+                                    brandIcon = <FileCheck size={12} />;
+                                  } else if (currentView === 'tool-protect') {
+                                    brandColor = '#c0392b';
+                                    brandLabel = 'SECURE';
+                                    brandIcon = <Shield size={12} />;
+                                  } else if (currentView === 'tool-unlock') {
+                                    brandColor = '#f39c12';
+                                    brandLabel = 'UNLOCK';
+                                    brandIcon = <Key size={12} />;
+                                  } else if (currentView === 'tool-compare') {
+                                    brandColor = '#34495e';
+                                    brandLabel = 'COMPARE';
+                                    brandIcon = <Eye size={12} />;
+                                  }
+
+                                  const isSelected = (() => {
+                                    if (currentView === 'pdf-to-image') {
+                                      const pageNum = page.pageNum;
+                                      if (pdfToImgPageRange === 'first' && pageNum !== 1) return false;
+                                      if (pdfToImgPageRange === 'odd' && pageNum % 2 === 0) return false;
+                                      if (pdfToImgPageRange === 'even' && pageNum % 2 !== 0) return false;
+                                    } else if (currentView === 'tool-watermark') {
+                                      const pageNum = page.pageNum;
+                                      if (watermarkPageRange === 'first' && pageNum !== 1) return false;
+                                      if (watermarkPageRange === 'odd' && pageNum % 2 === 0) return false;
+                                      if (watermarkPageRange === 'even' && pageNum % 2 !== 0) return false;
+                                    } else if (currentView === 'tool-page-numbers') {
+                                      const pageNum = page.pageNum;
+                                      if (pageNumberPageRange === 'skip-first' && pageNum === 1) return false;
+                                      if (pageNumberPageRange === 'custom') {
+                                        try {
+                                          const ranges = pageNumberCustomRange.split(',').map(r => r.trim());
+                                          let matched = false;
+                                          for (const range of ranges) {
+                                            if (range.includes('-')) {
+                                              const [start, end] = range.split('-').map(Number);
+                                              if (pageNum >= start && pageNum <= end) matched = true;
+                                            } else {
+                                              if (Number(range) === pageNum) matched = true;
+                                            }
+                                          }
+                                          if (!matched && pageNumberCustomRange !== '') return false;
+                                        } catch (e) {}
+                                      }
+                                    }
+                                    return true;
+                                  })();
+
+                                  // Watermark alignment helper
+                                  const isTile = watermarkPosition === 'tile';
+                                  const alignStyles = (() => {
+                                    const p = watermarkPosition;
+                                    let ai = 'center';
+                                    let jc = 'center';
+                                    if (p.startsWith('top')) ai = 'flex-start';
+                                    if (p.startsWith('bottom')) ai = 'flex-end';
+                                    if (p.endsWith('left')) jc = 'flex-start';
+                                    if (p.endsWith('right')) jc = 'flex-end';
+                                    return { alignItems: ai, justifyContent: jc };
+                                  })();
+
+                                  // Page numbering text & styles helper
+                                  const pageNumVal = (() => {
+                                    const startNum = parseInt(pageNumberStart) || 1;
+                                    const currentNum = startNum + idx;
+                                    if (pageNumberFormat === 'page-x-of-y') {
+                                      return `${currentNum} of ${convertFromPdfPages.length}`;
+                                    }
+                                    return `${currentNum}`;
+                                  })();
+                                  const numPosition = (() => {
+                                    const p = pageNumberPos;
+                                    let top = 'auto';
+                                    let bottom = 'auto';
+                                    let left = 'auto';
+                                    let right = 'auto';
+                                    if (p.startsWith('top')) {
+                                      top = `${Math.max(8, parseInt(pageNumberMargin) / 4 || 8)}px`;
+                                    } else {
+                                      bottom = `${Math.max(8, parseInt(pageNumberMargin) / 4 || 8)}px`;
+                                    }
+                                    if (p.endsWith('left')) {
+                                      left = '8px';
+                                    } else if (p.endsWith('right')) {
+                                      right = '8px';
+                                    } else {
+                                      left = '50%';
+                                    }
+                                    return { top, bottom, left, right, transform: p.endsWith('center') ? 'translateX(-50%)' : 'none' };
+                                  })();
+
+                                  return (
+                                    <div 
+                                      key={idx}
+                                      style={{
+                                        border: '1px solid var(--border-color)',
+                                        borderRadius: '12px',
+                                        padding: '12px',
+                                        backgroundColor: 'var(--bg-search)',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        alignItems: 'center',
+                                        gap: '10px',
+                                        position: 'relative',
+                                        opacity: isSelected ? 1 : 0.45,
+                                        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                                        transform: isSelected ? 'scale(1)' : 'scale(0.98)'
+                                      }}>
+                                      
+                                      {/* Action badge */}
+                                      <div style={{
+                                        position: 'absolute',
+                                        top: '6px',
+                                        left: '6px',
+                                        backgroundColor: 'rgba(0,0,0,0.6)',
+                                        color: '#fff',
+                                        fontSize: '0.6rem',
+                                        fontWeight: 700,
+                                        padding: '2px 6px',
+                                        borderRadius: '4px',
+                                        zIndex: 10
+                                      }}>
+                                        Page {idx + 1}
+                                      </div>
+
+                                      {/* Remove button */}
+                                      <div style={{
+                                        position: 'absolute',
+                                        top: '6px',
+                                        right: '6px',
+                                        zIndex: 10
+                                      }}>
+                                        <button
+                                          onClick={() => removeFile(0)}
+                                          style={{
+                                            background: 'rgba(239, 68, 68, 0.85)',
+                                            border: 'none',
+                                            borderRadius: '50%',
+                                            width: '20px',
+                                            height: '20px',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            cursor: 'pointer',
+                                            color: '#ffffff',
+                                            boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                                          }}
+                                          title="Remove PDF"
+                                        >
+                                          <Trash2 size={10} />
+                                        </button>
+                                      </div>
+
+                                      {/* Page Preview Thumbnail */}
+                                      <div style={{
+                                        width: '100%',
+                                        aspectRatio: '1/1.414',
+                                        backgroundColor: '#fff',
+                                        border: '1px solid var(--border-color)',
+                                        borderRadius: '6px',
+                                        display: 'flex',
+                                        justifyContent: 'center',
+                                        alignItems: 'center',
+                                        overflow: 'hidden',
+                                        boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                                        position: 'relative'
+                                      }}>
+                                        <img 
+                                          src={page.dataUrl || page} 
+                                          alt={`Page ${idx + 1}`} 
+                                          style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                        />
+
+                                        {/* Dynamic Watermark Overlay */}
+                                        {currentView === 'tool-watermark' && isSelected && (
+                                          <div style={{
+                                            position: 'absolute',
+                                            top: 0,
+                                            left: 0,
+                                            right: 0,
+                                            bottom: 0,
+                                            display: isTile ? 'grid' : 'flex',
+                                            gridTemplateColumns: isTile ? 'repeat(3, 1fr)' : 'none',
+                                            gridTemplateRows: isTile ? 'repeat(4, 1fr)' : 'none',
+                                            gap: '4px',
+                                            ...alignStyles,
+                                            padding: '10px',
+                                            pointerEvents: 'none',
+                                            overflow: 'hidden',
+                                            zIndex: 5
+                                          }}>
+                                            {isTile ? (
+                                              Array.from({ length: 12 }).map((_, rIdx) => (
+                                                <div 
+                                                  key={rIdx} 
+                                                  style={{
+                                                    color: watermarkColor,
+                                                    fontSize: `${Math.min(parseInt(watermarkSize) || 12, 20) * 0.35}px`,
+                                                    opacity: watermarkOpacity,
+                                                    transform: `rotate(${watermarkRotation}deg)`,
+                                                    fontWeight: 'bold',
+                                                    fontFamily: watermarkFontFamily.includes('Bold') ? 'sans-serif' : 'serif',
+                                                    textAlign: 'center',
+                                                    whiteSpace: 'nowrap'
+                                                  }}
+                                                >
+                                                  {watermarkType === 'text' ? (watermarkText.split('\\n')[0] || 'STAMP') : 'LOGO'}
+                                                </div>
+                                              ))
+                                            ) : (
+                                              watermarkType === 'text' ? (
+                                                <div style={{
+                                                  color: watermarkColor,
+                                                  fontSize: `${Math.min(parseInt(watermarkSize) || 24, 64) * 0.5}px`,
+                                                  opacity: watermarkOpacity,
+                                                  transform: `rotate(${watermarkRotation}deg)`,
+                                                  fontWeight: 'bold',
+                                                  fontFamily: watermarkFontFamily.includes('Bold') ? 'sans-serif' : 'serif',
+                                                  whiteSpace: 'pre-line',
+                                                  textAlign: 'center',
+                                                  lineHeight: 1.2
+                                                }}>
+                                                  {watermarkText.replace(/\\n/g, '\n')}
+                                                </div>
+                                              ) : (
+                                                watermarkPreviewUrl ? (
+                                                  <img 
+                                                    src={watermarkPreviewUrl} 
+                                                    alt="Watermark logo" 
+                                                    style={{
+                                                      maxWidth: `${Math.min(parseInt(watermarkSize) || 50, 100)}%`,
+                                                      maxHeight: `${Math.min(parseInt(watermarkSize) || 50, 100)}%`,
+                                                      opacity: watermarkOpacity,
+                                                      transform: `rotate(${watermarkRotation}deg)`,
+                                                      objectFit: 'contain'
+                                                    }}
+                                                  />
+                                                ) : (
+                                                  <span style={{ fontSize: '0.55rem', color: '#ff4757', opacity: 0.6, fontWeight: 'bold' }}>Logo stamp</span>
+                                                )
+                                              )
+                                            )}
+                                          </div>
+                                        )}
+
+                                        {/* Dynamic Page Numbering Overlay */}
+                                        {currentView === 'tool-page-numbers' && isSelected && (
+                                          <div style={{
+                                            position: 'absolute',
+                                            zIndex: 5,
+                                            color: pageNumberColor,
+                                            fontSize: `${Math.min(parseInt(pageNumberSize) || 12, 24) * 0.8}px`,
+                                            fontFamily: pageNumberFont === 'HelveticaBold' ? 'sans-serif' : 'serif',
+                                            fontWeight: pageNumberFont.includes('Bold') ? 'bold' : 'normal',
+                                            pointerEvents: 'none',
+                                            backgroundColor: 'rgba(255,255,255,0.7)',
+                                            padding: '1px 4px',
+                                            borderRadius: '3px',
+                                            border: '1px solid rgba(0,0,0,0.1)',
+                                            lineHeight: 1,
+                                            whiteSpace: 'nowrap',
+                                            ...numPosition
+                                          }}>
+                                            {pageNumVal}
+                                          </div>
+                                        )}
+
+                                        {/* Dynamic Crop Overlay */}
+                                        {currentView === 'tool-crop' && (
+                                          <div style={{
+                                            position: 'absolute',
+                                            top: '10px',
+                                            left: '10px',
+                                            right: '10px',
+                                            bottom: '10px',
+                                            border: '2px dashed var(--primary)',
+                                            backgroundColor: 'rgba(58, 134, 255, 0.05)',
+                                            pointerEvents: 'none',
+                                            zIndex: 5,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center'
+                                          }}>
+                                            <span style={{ fontSize: '0.55rem', color: 'var(--primary)', fontWeight: 'bold', backgroundColor: 'var(--bg-search)', padding: '2px 4px', borderRadius: '3px', border: '1px solid var(--border-color)' }}>Active Crop</span>
+                                          </div>
+                                        )}
+
+                                        {/* Dynamic Interactive Forms Overlay */}
+                                        {currentView === 'tool-pdf-forms' && (
+                                          <div style={{
+                                            position: 'absolute',
+                                            top: 0,
+                                            left: 0,
+                                            right: 0,
+                                            bottom: 0,
+                                            padding: '16px 12px',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: '12px',
+                                            pointerEvents: 'none',
+                                            zIndex: 5
+                                          }}>
+                                            <div style={{ height: '8px', width: '50%', backgroundColor: 'rgba(58, 134, 255, 0.25)', borderRadius: '2px' }}></div>
+                                            <div style={{ height: '12px', width: '100%', border: '1px solid rgba(58, 134, 255, 0.4)', backgroundColor: 'rgba(58, 134, 255, 0.1)', borderRadius: '2px' }}></div>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                              <div style={{ width: '10px', height: '10px', border: '1px solid rgba(58, 134, 255, 0.4)', backgroundColor: 'rgba(58, 134, 255, 0.1)', borderRadius: '2px' }}></div>
+                                              <div style={{ height: '6px', width: '30%', backgroundColor: 'rgba(58, 134, 255, 0.25)', borderRadius: '2px' }}></div>
+                                            </div>
+                                          </div>
+                                        )}
+
+                                        {/* Dynamic Signature Overlay */}
+                                        {currentView === 'tool-sign' && (
+                                          <div style={{
+                                            position: 'absolute',
+                                            bottom: '20px',
+                                            right: '16px',
+                                            border: '1px dashed #27ae60',
+                                            backgroundColor: 'rgba(39, 174, 96, 0.05)',
+                                            padding: '4px 8px',
+                                            borderRadius: '4px',
+                                            pointerEvents: 'none',
+                                            zIndex: 5,
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '4px',
+                                            color: '#27ae60',
+                                            fontSize: '0.55rem',
+                                            fontWeight: 'bold'
+                                          }}>
+                                            <FileCheck size={10} />
+                                            <span>Signature Area</span>
+                                          </div>
+                                        )}
+
+                                        {/* Dynamic Encryption Shield Overlay */}
+                                        {currentView === 'tool-protect' && (
+                                          <div style={{
+                                            position: 'absolute',
+                                            top: 0,
+                                            left: 0,
+                                            right: 0,
+                                            bottom: 0,
+                                            backgroundColor: 'rgba(192, 57, 43, 0.04)',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            pointerEvents: 'none',
+                                            zIndex: 5
+                                          }}>
+                                            <Shield size={24} style={{ color: '#c0392b', opacity: 0.25 }} />
+                                          </div>
+                                        )}
+
+                                        {/* Dynamic Decryption Key Overlay */}
+                                        {currentView === 'tool-unlock' && (
+                                          <div style={{
+                                            position: 'absolute',
+                                            top: 0,
+                                            left: 0,
+                                            right: 0,
+                                            bottom: 0,
+                                            backgroundColor: 'rgba(243, 156, 18, 0.04)',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            pointerEvents: 'none',
+                                            zIndex: 5
+                                          }}>
+                                            <Key size={24} style={{ color: '#f39c12', opacity: 0.25 }} />
+                                          </div>
+                                        )}
+
+                                        {/* Dynamic Compare Overlay */}
+                                        {currentView === 'tool-compare' && (
+                                          <div style={{
+                                            position: 'absolute',
+                                            top: 0,
+                                            left: 0,
+                                            right: 0,
+                                            bottom: 0,
+                                            border: '1px solid rgba(52, 73, 94, 0.2)',
+                                            backgroundColor: 'rgba(52, 73, 94, 0.02)',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            pointerEvents: 'none',
+                                            zIndex: 5
+                                          }}>
+                                            <Eye size={24} style={{ color: '#34495e', opacity: 0.2 }} />
+                                          </div>
+                                        )}
+                                        
+                                        {/* Animated Conversion Output Emblem */}
+                                        <div 
+                                          className="convert-transform-overlay"
+                                          style={{
+                                            position: 'absolute',
+                                            bottom: '6px',
+                                            right: '6px',
+                                            backgroundColor: brandColor,
+                                            color: '#ffffff',
+                                            padding: '3px 6px',
+                                            borderRadius: '6px',
+                                            fontSize: '0.6rem',
+                                            fontWeight: 700,
+                                            boxShadow: '0 2px 6px rgba(0,0,0,0.15)',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '3px',
+                                            border: '1px solid rgba(255,255,255,0.2)'
+                                          }}>
+                                          {brandIcon}
+                                          <span>{brandLabel}</span>
+                                        </div>
+                                      </div>
+
+                                      {/* Page Info */}
+                                      <div style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '2px',
+                                        width: '100%',
+                                        fontSize: '0.7rem',
+                                        textAlign: 'center'
+                                      }}>
+                                        <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                                          {['pdf-to-image', 'tool-watermark', 'tool-page-numbers', 'tool-crop', 'tool-pdf-forms', 'tool-sign', 'tool-protect', 'tool-unlock', 'tool-compare', 'tool-translate', 'tool-summarize', 'tool-extract', 'tool-chat'].includes(currentView) ? `Page ${idx + 1}` : `Vector Grid ${idx + 1}`}
+                                        </span>
+                                        <span style={{ color: 'var(--text-muted)' }}>
+                                          {!isSelected ? 'Excluded' : 'Ready for export'}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                            </>
+                          ) : ['tool-word-to-pdf', 'tool-powerpoint-to-pdf', 'tool-excel-to-pdf', 'tool-html-to-pdf'].includes(currentView) ? (
+                            <>
+                            <style>{`
+                              .slim-scrollbar::-webkit-scrollbar { width: 8px; }
+                              .slim-scrollbar::-webkit-scrollbar-track { background: var(--bg-search); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+                              @keyframes docPulse {
+                                0% { box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+                                50% { box-shadow: 0 8px 24px rgba(58, 134, 255, 0.15); }
+                                100% { box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+                              }
+                              .doc-preview-card {
+                                animation: docPulse 3s infinite ease-in-out;
+                              }
+                            `}</style>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+                              {/* Converter Info Banner */}
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '12px 16px',
+                                backgroundColor: 'var(--bg-search)',
+                                borderRadius: '10px',
+                                border: '1px solid var(--border-color)',
+                                flexWrap: 'wrap',
+                                gap: '8px'
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <Sparkles size={16} style={{ color: 'var(--primary)' }} />
+                                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    Live Conversion Preview ({selectedFiles.length} {selectedFiles.length === 1 ? 'Document' : 'Documents'})
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.75rem' }}>
+                                  <span style={{ color: 'var(--text-muted)' }}>Target: <strong style={{ color: 'var(--primary)' }}>PDF</strong></span>
+                                  <span style={{ color: 'var(--border-color)' }}>|</span>
+                                  <span style={{ color: 'var(--text-muted)' }}>Quality: <strong style={{ color: 'var(--text-primary)' }}>High (Vector)</strong></span>
+                                </div>
+                              </div>
+
+                              {/* Grid of Documents */}
+                              <div 
+                                className="slim-scrollbar"
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: `repeat(auto-fill, minmax(${thumbnailZoom}px, 1fr))`,
+                                  gap: '20px',
+                                  maxHeight: '480px',
+                                  overflowY: 'auto',
+                                  overflowX: 'hidden',
+                                  padding: '8px',
+                                  transition: 'grid-template-columns 0.2s ease',
+                                  alignContent: 'start',
+                                  width: '100%'
+                                }}>
+                                {selectedFiles.map((file, idx) => {
+                                  // Determine styling/branding based on tool type
+                                  let brandColor = 'var(--primary)';
+                                  let brandLabel = 'WORD';
+                                  let brandIcon = <FileText size={18} />;
+                                  let cardGradient = 'linear-gradient(135deg, rgba(37,99,235,0.05) 0%, rgba(30,58,138,0.02) 100%)';
+                                  let mockPreview = null;
+
+                                  if (currentView === 'tool-word-to-pdf') {
+                                    brandColor = '#2b579a'; // Word Blue
+                                    brandLabel = 'DOCX';
+                                    brandIcon = <FileText size={18} />;
+                                    cardGradient = 'linear-gradient(135deg, rgba(43,87,154,0.08) 0%, rgba(30,58,138,0.02) 100%)';
+                                    mockPreview = (
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '80%', padding: '10px' }}>
+                                        {/* Mock Word Header */}
+                                        <div style={{ height: '8px', width: '60%', backgroundColor: brandColor, borderRadius: '4px', opacity: 0.8 }} />
+                                        <div style={{ height: '4px', width: '30%', backgroundColor: 'var(--text-muted)', borderRadius: '2px', opacity: 0.5 }} />
+                                        {/* Mock Word Paragraphs */}
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '12px' }}>
+                                          <div style={{ height: '3px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '1.5px' }} />
+                                          <div style={{ height: '3px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '1.5px' }} />
+                                          <div style={{ height: '3px', width: '90%', backgroundColor: 'var(--border-color)', borderRadius: '1.5px' }} />
+                                          <div style={{ height: '3px', width: '95%', backgroundColor: 'var(--border-color)', borderRadius: '1.5px' }} />
+                                        </div>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px' }}>
+                                          <div style={{ height: '3px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '1.5px' }} />
+                                          <div style={{ height: '3px', width: '85%', backgroundColor: 'var(--border-color)', borderRadius: '1.5px' }} />
+                                        </div>
+                                      </div>
+                                    );
+                                  } else if (currentView === 'tool-powerpoint-to-pdf') {
+                                    brandColor = '#d24726'; // PPT Orange
+                                    brandLabel = 'PPTX';
+                                    brandIcon = <Presentation size={18} />;
+                                    cardGradient = 'linear-gradient(135deg, rgba(210,71,38,0.08) 0%, rgba(120,40,20,0.02) 100%)';
+                                    mockPreview = (
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '85%', height: '80%', padding: '10px', border: '1px solid var(--border-color)', borderRadius: '4px', backgroundColor: 'var(--bg-card)' }}>
+                                        {/* Mock Slide Container */}
+                                        <div style={{ height: '55%', width: '100%', backgroundColor: brandColor, borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                          <Sparkles size={24} style={{ color: '#fff', opacity: 0.7 }} />
+                                        </div>
+                                        {/* Mock Slide Title placeholder */}
+                                        <div style={{ height: '6px', width: '70%', backgroundColor: 'var(--text-primary)', borderRadius: '3px' }} />
+                                        <div style={{ height: '4px', width: '40%', backgroundColor: 'var(--text-muted)', borderRadius: '2px' }} />
+                                      </div>
+                                    );
+                                  } else if (currentView === 'tool-excel-to-pdf') {
+                                    brandColor = '#217346'; // Excel Green
+                                    brandLabel = 'XLSX';
+                                    brandIcon = <Table size={18} />;
+                                    cardGradient = 'linear-gradient(135deg, rgba(33,115,70,0.08) 0%, rgba(15,60,30,0.02) 100%)';
+                                    mockPreview = (
+                                      <div style={{ display: 'flex', flexDirection: 'column', width: '90%', height: '85%', border: '1px solid var(--border-color)', borderRadius: '4px', overflow: 'hidden', backgroundColor: 'var(--bg-card)', fontSize: '0.45rem' }}>
+                                        {/* Spreadsheet header */}
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr 2fr 2fr', backgroundColor: '#f3f4f6', borderBottom: '1px solid var(--border-color)', height: '14px', alignItems: 'center', textAlign: 'center', fontWeight: 'bold', color: 'var(--text-muted)' }}>
+                                          <div style={{ borderRight: '1px solid var(--border-color)', height: '100%' }}></div>
+                                          <div style={{ borderRight: '1px solid var(--border-color)', height: '100%' }}>A</div>
+                                          <div style={{ borderRight: '1px solid var(--border-color)', height: '100%' }}>B</div>
+                                          <div>C</div>
+                                        </div>
+                                        {/* Spreadsheet rows */}
+                                        {[1, 2, 3, 4].map(rowNum => (
+                                          <div key={rowNum} style={{ display: 'grid', gridTemplateColumns: '1fr 2fr 2fr 2fr', borderBottom: '1px solid #e5e7eb', height: '12px', alignItems: 'center' }}>
+                                            <div style={{ backgroundColor: '#f3f4f6', borderRight: '1px solid var(--border-color)', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', color: 'var(--text-muted)' }}>{rowNum}</div>
+                                            <div style={{ borderRight: '1px solid #e5e7eb', height: '100%', paddingLeft: '2px', display: 'flex', alignItems: 'center' }}>
+                                              <div style={{ height: '3px', width: '60%', backgroundColor: rowNum === 1 ? brandColor : 'var(--border-color)', borderRadius: '1.5px' }} />
+                                            </div>
+                                            <div style={{ borderRight: '1px solid #e5e7eb', height: '100%', paddingLeft: '2px', display: 'flex', alignItems: 'center' }}>
+                                              <div style={{ height: '3px', width: '40%', backgroundColor: 'var(--border-color)', borderRadius: '1.5px' }} />
+                                            </div>
+                                            <div style={{ paddingLeft: '2px', display: 'flex', alignItems: 'center' }}>
+                                              <div style={{ height: '3px', width: '70%', backgroundColor: 'var(--border-color)', borderRadius: '1.5px' }} />
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    );
+                                  } else if (currentView === 'tool-html-to-pdf') {
+                                    brandColor = '#f16529'; // HTML Orange/Indigo
+                                    brandLabel = 'HTML';
+                                    brandIcon = <Code size={18} />;
+                                    cardGradient = 'linear-gradient(135deg, rgba(241,101,41,0.08) 0%, rgba(99,102,241,0.02) 100%)';
+                                    mockPreview = (
+                                      <div style={{ display: 'flex', flexDirection: 'column', width: '90%', height: '85%', border: '1px solid var(--border-color)', borderRadius: '4px', overflow: 'hidden', backgroundColor: 'var(--bg-card)' }}>
+                                        {/* Browser Address Bar */}
+                                        <div style={{ display: 'flex', gap: '3px', padding: '3px', backgroundColor: '#f3f4f6', borderBottom: '1px solid var(--border-color)', alignItems: 'center' }}>
+                                          <div style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#ef4444' }} />
+                                          <div style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#f59e0b' }} />
+                                          <div style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#10b981' }} />
+                                          <div style={{ flex: 1, height: '8px', backgroundColor: '#fff', borderRadius: '3px', border: '1px solid #e5e7eb', display: 'flex', alignItems: 'center', paddingLeft: '4px', fontSize: '0.35rem', overflow: 'hidden', whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>
+                                            localhost/{file.name}
+                                          </div>
+                                        </div>
+                                        {/* Browser Viewport contents */}
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', padding: '6px', flex: 1 }}>
+                                          <div style={{ height: '14px', width: '100%', backgroundColor: 'var(--primary)', borderRadius: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                            <div style={{ height: '3px', width: '40%', backgroundColor: '#fff', borderRadius: '1.5px', opacity: 0.8 }} />
+                                          </div>
+                                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', marginTop: '2px' }}>
+                                            <div style={{ height: '20px', border: '1px solid var(--border-color)', borderRadius: '2px', display: 'flex', flexDirection: 'column', gap: '3px', padding: '2px' }}>
+                                              <div style={{ height: '4px', width: '80%', backgroundColor: 'var(--text-primary)', borderRadius: '2px' }} />
+                                              <div style={{ height: '2px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '1px' }} />
+                                            </div>
+                                            <div style={{ height: '20px', border: '1px solid var(--border-color)', borderRadius: '2px', display: 'flex', flexDirection: 'column', gap: '3px', padding: '2px' }}>
+                                              <div style={{ height: '4px', width: '60%', backgroundColor: 'var(--text-primary)', borderRadius: '2px' }} />
+                                              <div style={{ height: '2px', width: '100%', backgroundColor: 'var(--border-color)', borderRadius: '1px' }} />
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  }
+
+                                  return (
+                                    <div 
+                                      key={idx}
+                                      className="doc-preview-card"
+                                      style={{
+                                        border: '1px solid var(--border-color)',
+                                        borderRadius: '12px',
+                                        padding: '12px',
+                                        background: cardGradient,
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        alignItems: 'center',
+                                        gap: '10px',
+                                        position: 'relative',
+                                        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                                      }}>
+                                      
+                                      {/* Action badge */}
+                                      <div style={{
+                                        position: 'absolute',
+                                        top: '6px',
+                                        left: '6px',
+                                        backgroundColor: brandColor,
+                                        color: '#fff',
+                                        fontSize: '0.6rem',
+                                        fontWeight: 700,
+                                        padding: '2px 6px',
+                                        borderRadius: '4px',
+                                        zIndex: 10,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '3px'
+                                      }}>
+                                        {brandIcon}
+                                        <span>{brandLabel}</span>
+                                      </div>
+
+                                      {/* Remove button */}
+                                      <div style={{
+                                        position: 'absolute',
+                                        top: '6px',
+                                        right: '6px',
+                                        zIndex: 10
+                                      }}>
+                                        <button
+                                          onClick={() => removeFile(idx)}
+                                          style={{
+                                            background: 'rgba(239, 68, 68, 0.85)',
+                                            border: 'none',
+                                            borderRadius: '50%',
+                                            width: '20px',
+                                            height: '20px',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            cursor: 'pointer',
+                                            color: '#ffffff',
+                                            boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                                          }}
+                                          title={`Remove ${brandLabel}`}
+                                        >
+                                          <Trash2 size={10} />
+                                        </button>
+                                      </div>
+
+                                      {/* Page Preview Thumbnail */}
+                                      <div style={{
+                                        width: '100%',
+                                        aspectRatio: '1/1.414',
+                                        backgroundColor: 'var(--bg-search)',
+                                        border: '1px solid var(--border-color)',
+                                        borderRadius: '6px',
+                                        display: 'flex',
+                                        justifyContent: 'center',
+                                        alignItems: 'center',
+                                        overflow: 'hidden',
+                                        boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                                        position: 'relative'
+                                      }}>
+                                        {mockPreview}
+                                        <div style={{
+                                          position: 'absolute',
+                                          bottom: '8px',
+                                          right: '8px',
+                                          backgroundColor: 'rgba(0,0,0,0.6)',
+                                          color: '#fff',
+                                          padding: '2px 6px',
+                                          borderRadius: '4px',
+                                          fontSize: '0.6rem',
+                                          fontWeight: 600
+                                        }}>
+                                          Vector Source
+                                        </div>
+                                      </div>
+
+                                      {/* Page Info */}
+                                      <div style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '2px',
+                                        width: '100%',
+                                        fontSize: '0.7rem',
+                                        textAlign: 'center'
+                                      }}>
+                                        <span style={{ fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }} title={file.name}>
+                                          {file.name}
+                                        </span>
+                                        <span style={{ color: 'var(--text-muted)' }}>
+                                          Size: {(file.size / 1024).toFixed(0)} KB
+                                        </span>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                            </>
+                          ) : currentView === 'tool-repair' ? (
+                            <>
+                            <style>{`
+                              .slim-scrollbar::-webkit-scrollbar { width: 8px; }
+                              .slim-scrollbar::-webkit-scrollbar-track { background: var(--bg-search); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+                              @keyframes shieldPulse {
+                                0% { border-color: var(--primary); box-shadow: 0 0 5px rgba(58, 134, 255, 0.2); }
+                                50% { border-color: #10b981; box-shadow: 0 0 15px rgba(16, 185, 129, 0.4); }
+                                100% { border-color: var(--primary); box-shadow: 0 0 5px rgba(58, 134, 255, 0.2); }
+                              }
+                              .repaired-page-active {
+                                animation: shieldPulse 2.5s infinite ease-in-out;
+                              }
+                            `}</style>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+                              {/* Repair Info Banner */}
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '12px 16px',
+                                backgroundColor: 'var(--bg-search)',
+                                borderRadius: '10px',
+                                border: '1px solid var(--border-color)',
+                                flexWrap: 'wrap',
+                                gap: '8px'
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <Sparkles size={16} style={{ color: 'var(--primary)' }} />
+                                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    Live Repair Analysis ({repairPdfPages.length} {repairPdfPages.length === 1 ? 'Page' : 'Pages'})
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.75rem' }}>
+                                  <span style={{ color: 'var(--text-muted)' }}>Level: <strong style={{ color: 'var(--text-primary)', textTransform: 'capitalize' }}>{repairLevel}</strong></span>
+                                  <span style={{ color: 'var(--border-color)' }}>|</span>
+                                  <span style={{ color: 'var(--text-muted)' }}>Rebuild Catalog: <strong style={{ color: 'var(--text-primary)' }}>{repairRebuildCatalog ? 'Yes' : 'No'}</strong></span>
+                                  {repairRebuildCatalog && (
+                                    <>
+                                      <span style={{ color: 'var(--border-color)' }}>|</span>
+                                      <span style={{ color: '#10b981', fontWeight: 700 }}>🛡️ Deep Cross-Ref Recovery Active</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Grid of PDF Pages to Repair */}
+                              <div 
+                                className="slim-scrollbar"
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: `repeat(auto-fill, minmax(${thumbnailZoom}px, 1fr))`,
+                                  gap: '20px',
+                                  maxHeight: '480px',
+                                  overflowY: 'auto',
+                                  overflowX: 'hidden',
+                                  padding: '8px',
+                                  transition: 'grid-template-columns 0.2s ease',
+                                  alignContent: 'start',
+                                  width: '100%'
+                                }}>
+                                {repairPdfPages.map((page, idx) => (
+                                  <div 
+                                    key={idx}
+                                    className={repairRebuildCatalog ? "repaired-page-active" : ""}
+                                    style={{
+                                      border: '1px solid var(--border-color)',
+                                      borderRadius: '12px',
+                                      padding: '12px',
+                                      backgroundColor: 'var(--bg-search)',
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      alignItems: 'center',
+                                      gap: '10px',
+                                      position: 'relative',
+                                      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+                                    }}>
+                                    
+                                    {/* Action badge */}
+                                    <div style={{
+                                      position: 'absolute',
+                                      top: '6px',
+                                      left: '6px',
+                                      backgroundColor: repairRebuildCatalog ? 'rgba(16, 185, 129, 0.9)' : 'rgba(58, 134, 255, 0.9)',
+                                      color: '#fff',
+                                      fontSize: '0.6rem',
+                                      fontWeight: 700,
+                                      padding: '2px 6px',
+                                      borderRadius: '4px',
+                                      zIndex: 10
+                                    }}>
+                                      {repairRebuildCatalog ? '🛡️ REBUILD' : '✓ OK'}
+                                    </div>
+
+                                    {/* Remove button */}
+                                    <div style={{
+                                      position: 'absolute',
+                                      top: '6px',
+                                      right: '6px',
+                                      zIndex: 10
+                                    }}>
+                                      <button
+                                        onClick={() => removeFile(0)}
+                                        style={{
+                                          background: 'rgba(239, 68, 68, 0.85)',
+                                          border: 'none',
+                                          borderRadius: '50%',
+                                          width: '20px',
+                                          height: '20px',
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          cursor: 'pointer',
+                                          color: '#ffffff',
+                                          boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                                        }}
+                                        title="Remove PDF"
+                                      >
+                                        <Trash2 size={10} />
+                                      </button>
+                                    </div>
+
+                                    {/* Page Preview Thumbnail */}
+                                    <div style={{
+                                      width: '100%',
+                                      aspectRatio: '1/1.414',
+                                      backgroundColor: '#fff',
+                                      border: '1px solid var(--border-color)',
+                                      borderRadius: '6px',
+                                      display: 'flex',
+                                      justifyContent: 'center',
+                                      alignItems: 'center',
+                                      overflow: 'hidden',
+                                      boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                                      position: 'relative'
+                                    }}>
+                                      <img 
+                                        src={page} 
+                                        alt={`Page ${idx + 1}`} 
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                      />
+                                      <div style={{
+                                        position: 'absolute',
+                                        bottom: '8px',
+                                        right: '8px',
+                                        backgroundColor: 'var(--primary)',
+                                        color: '#fff',
+                                        padding: '2px 8px',
+                                        borderRadius: '10px',
+                                        fontSize: '0.75rem',
+                                        fontWeight: 600
+                                      }}>
+                                        Page {idx + 1}
+                                      </div>
+                                    </div>
+
+                                    {/* Page Info */}
+                                    <div style={{
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      gap: '2px',
+                                      width: '100%',
+                                      fontSize: '0.7rem',
+                                      textAlign: 'center'
+                                    }}>
+                                      <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                                        Stream Object #{idx * 4 + 7}
+                                      </span>
+                                      <span style={{ color: 'var(--text-muted)' }}>
+                                        {repairRebuildCatalog ? 'Catalog Reconstructed' : 'Structure Verified'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                            </>
+                          ) : currentView === 'tool-scan-to-pdf' ? (
+                            <>
+                            <style>{`
+                              .slim-scrollbar::-webkit-scrollbar { width: 8px; }
+                              .slim-scrollbar::-webkit-scrollbar-track { background: var(--bg-search); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+                              .slim-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+                              @keyframes laserGlow {
+                                0% { box-shadow: 0 0 10px rgba(58, 134, 255, 0.2); }
+                                50% { box-shadow: 0 0 20px rgba(58, 134, 255, 0.4); }
+                                100% { box-shadow: 0 0 10px rgba(58, 134, 255, 0.2); }
+                              }
+                              .ocr-glowing {
+                                animation: laserGlow 2s infinite ease-in-out;
+                              }
+                            `}</style>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+                              {/* Scan Info Banner */}
+                              <div style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                padding: '12px 16px',
+                                backgroundColor: 'var(--bg-search)',
+                                borderRadius: '10px',
+                                border: '1px solid var(--border-color)',
+                                flexWrap: 'wrap',
+                                gap: '8px'
+                              }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  <Sparkles size={16} style={{ color: 'var(--primary)' }} />
+                                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>
+                                    Live Scan Preview ({selectedFiles.length} {selectedFiles.length === 1 ? 'Page' : 'Pages'})
+                                  </span>
+                                </div>
+                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '0.75rem' }}>
+                                  <span style={{ color: 'var(--text-muted)' }}>DPI: <strong style={{ color: 'var(--text-primary)' }}>{scanResolution}</strong></span>
+                                  <span style={{ color: 'var(--border-color)' }}>|</span>
+                                  <span style={{ color: 'var(--text-muted)' }}>Mode: <strong style={{ color: 'var(--text-primary)', textTransform: 'capitalize' }}>{scanColorMode}</strong></span>
+                                  {scanOcrSearchable && (
+                                    <>
+                                      <span style={{ color: 'var(--border-color)' }}>|</span>
+                                      <span style={{ color: 'var(--primary)', fontWeight: 700 }}>🔍 Searchable OCR Layer Enabled</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Grid of Scan Pages */}
+                              <div 
+                                className="slim-scrollbar"
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: `repeat(auto-fill, minmax(${thumbnailZoom}px, 1fr))`,
+                                  gap: '20px',
+                                  maxHeight: '480px',
+                                  overflowY: 'auto',
+                                  overflowX: 'hidden',
+                                  padding: '8px',
+                                  transition: 'grid-template-columns 0.2s ease',
+                                  alignContent: 'start',
+                                  width: '100%'
+                                }}>
+                                {selectedFiles.map((file, idx) => (
+                                  <ScanPageCard 
+                                    key={idx}
+                                    file={file}
+                                    index={idx}
+                                    colorMode={scanColorMode}
+                                    resolution={scanResolution}
+                                    ocrSearchable={scanOcrSearchable}
+                                    onRemove={() => removeFile(idx)}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                            </>
                           ) : currentView === 'tool-merge' ? (
                             <>
                             <style>{`
@@ -1929,7 +6805,7 @@ export default function PDFMasterDashboard() {
                                 
                                 return (
                                   <div
-                                    key={idx}
+                                    key={fileKey}
                                     draggable={!isProcessing && !successResult}
                                     onDragStart={(e) => handleSortDragStart(e, idx)}
                                     onDragOver={(e) => handleSortDragOver(e, idx)}
@@ -2106,8 +6982,6 @@ export default function PDFMasterDashboard() {
                             </div>
                           )}
                         </div>
-
-
                       </div>
 
                       {/* RIGHT COLUMN: Tool Adjustments / Loading spinner / Result details inline */}
@@ -2145,8 +7019,6 @@ export default function PDFMasterDashboard() {
                               <h3 style={{ fontFamily: 'Outfit', fontWeight: 700, margin: 0 }}>Task Success!</h3>
                               <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>Saved securely inside your local workspace.</p>
                             </div>
-
-
 
                             {/* Compression stats summary card */}
                             {currentView === 'tool-compress' && (
@@ -2191,18 +7063,34 @@ export default function PDFMasterDashboard() {
                                 </button>
                               )}
 
-                              {successResult.downloadUrl && (
-                                <a 
-                                  href={`http://localhost:3001${successResult.downloadUrl}`} 
-                                  download={successResult.isBatch ? (successResult.filename || 'archive.zip') : (successResult.filename || selectedFiles[0]?.name || 'output.pdf')}
-                                  className="btn btn-outline" 
-                                  style={{ width: '100%', justifyContent: 'center', padding: '10px' }}
+                                {successResult.downloadUrl && (
+                                  <button 
+                                    onClick={(e) => handleProgrammaticDownload(e, `http://localhost:3001${successResult.downloadUrl}`, successResult.isBatch ? (successResult.filename || 'archive.zip') : (successResult.filename || selectedFiles[0]?.name || 'output.pdf'))}
+                                    className="btn btn-outline" 
+                                    style={{ width: '100%', justifyContent: 'center', padding: '10px' }}
+                                  >
+                                    <Download size={16} />
+                                    <span>{successResult.downloadUrl.endsWith('.zip') ? 'Download ZIP Archive' : 'Download Output PDF'}</span>
+                                  </button>
+                                )}
+
+                                <button 
+                                  className="btn" 
+                                  style={{ width: '100%', justifyContent: 'center', padding: '10px', backgroundColor: 'transparent', color: 'var(--text-secondary)', border: '1px solid transparent', marginTop: '8px' }}
+                                  onClick={() => {
+                                    setSuccessResult(null);
+                                    setSelectedFiles([]);
+                                    setRotatePdfPages([]);
+                                    setSplitPdfPages([]);
+                                    setRepairPdfPages([]);
+                                    setCompressPdfPages([]);
+                                  }}
+                                  onMouseOver={(e) => { e.currentTarget.style.backgroundColor = 'var(--bg-search)'; }}
+                                  onMouseOut={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
                                 >
-                                  <Download size={16} />
-                                  <span>{successResult.downloadUrl.endsWith('.zip') ? 'Download ZIP Archive' : 'Download Output PDF'}</span>
-                                </a>
-                              )}
-                            </div>
+                                  <span>Start New Task</span>
+                                </button>
+                              </div>
 
                             {/* Batch list downloads inside results pane */}
                             {currentView === 'tool-compress' && successResult.isBatch && successResult.files && (
@@ -2241,14 +7129,13 @@ export default function PDFMasterDashboard() {
                                       >
                                         Open
                                       </button>
-                                      <a 
-                                        href={`http://localhost:3001${fl.downloadUrl}`} 
-                                        download={fl.originalName}
+                                      <button 
+                                        onClick={(e) => handleProgrammaticDownload(e, `http://localhost:3001${fl.downloadUrl}`, fl.originalName)}
                                         className="btn btn-outline" 
                                         style={{ padding: '4px 8px', fontSize: '0.7rem' }}
                                       >
                                         <Download size={12} />
-                                      </a>
+                                      </button>
                                     </div>
                                   </div>
                                 ))}
@@ -2287,14 +7174,13 @@ export default function PDFMasterDashboard() {
                                       >
                                         Open
                                       </button>
-                                      <a 
-                                        href={`http://localhost:3001${fl.downloadUrl}`} 
-                                        download={fl.filename}
+                                      <button 
+                                        onClick={(e) => handleProgrammaticDownload(e, `http://localhost:3001${fl.downloadUrl}`, fl.filename)}
                                         className="btn btn-outline" 
                                         style={{ padding: '4px 8px', fontSize: '0.7rem' }}
                                       >
                                         <Download size={12} />
-                                      </a>
+                                      </button>
                                     </div>
                                   </div>
                                 ))}
@@ -2390,7 +7276,7 @@ export default function PDFMasterDashboard() {
                         ) : (
                           /* Idle inputs and options settings */
                           <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                            {['tool-split', 'tool-compress', 'tool-watermark', 'tool-translate', 'tool-ocr', 'tool-extract', 'tool-images-to-pdf', 'tool-pdf-to-image', 'pdf-to-image', 'tool-rotate', 'tool-page-numbers', 'tool-unlock', 'tool-protect', 'tool-word-to-pdf', 'tool-powerpoint-to-pdf', 'tool-excel-to-pdf', 'tool-html-to-pdf', 'tool-pdf-to-word', 'tool-pdf-to-powerpoint', 'tool-pdf-to-excel', 'tool-pdf-to-pdfa'].includes(currentView) ? (
+                            {(currentView.startsWith('tool-') || currentView === 'pdf-to-image') && currentView !== 'tool-ai-chat' ? (
                               <div className="tool-adjustments-inline" style={{
                                 display: 'flex',
                                 flexDirection: 'column',
@@ -2459,8 +7345,8 @@ export default function PDFMasterDashboard() {
                                               type="text" 
                                               className="form-input" 
                                               placeholder="e.g. 1-3, 5, 8-10"
-                                              value={splitRanges}
-                                              onChange={(e) => setSplitRanges(e.target.value)}
+                                              value={splitRangesVal}
+                                              onChange={(e) => setSplitRangesVal(e.target.value)}
                                               style={{ border: '1px solid var(--border-color)', backgroundColor: '#fff', marginBottom: '12px' }}
                                             />
                                           </>
@@ -2707,12 +7593,12 @@ export default function PDFMasterDashboard() {
                                     {watermarkType === 'text' && (
                                       <>
                                         <div className="form-group">
-                                          <label className="form-label">Watermark Text (use \\n for multiple lines)</label>
+                                          <label className="form-label">Watermark Text (use \n for multiple lines)</label>
                                           <textarea 
                                             className="form-input"
                                             rows="2"
-                                            value={watermarkText}
-                                            onChange={(e) => setWatermarkText(e.target.value)}
+                                            value={watermarkTextVal}
+                                            onChange={(e) => setWatermarkTextVal(e.target.value)}
                                             style={{ resize: 'vertical' }}
                                           />
                                         </div>
@@ -2899,7 +7785,7 @@ export default function PDFMasterDashboard() {
                                         type="checkbox" 
                                         id="ocrAiCleanup"
                                         checked={ocrAiCleanup} 
-                                        onChange={(e) => setOcrAiCleanup(e.target.checked)}
+                                        onChange={(e) => setocrAiCleanup(e.target.checked)}
                                         style={{ accentColor: 'var(--primary)', width: '16px', height: '16px', cursor: 'pointer' }}
                                       />
                                       <label htmlFor="ocrAiCleanup" style={{ fontSize: '0.85rem', cursor: 'pointer', margin: 0, fontWeight: 500, color: 'var(--text-secondary)' }}>
@@ -3007,6 +7893,47 @@ export default function PDFMasterDashboard() {
                                   </>
                                 )}
 
+                                {/* Settings: REARRANGE PDF */}
+                                {currentView === 'tool-rearrange' && (
+                                  <>
+                                    <div style={{ marginBottom: '16px' }}>
+                                      <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.4' }}>
+                                        Drag & drop the pages on the left to reorder them, or use the action buttons to rotate or delete individual pages.
+                                      </p>
+                                    </div>
+                                    <div style={{ padding: '12px', backgroundColor: 'var(--bg-search)', border: '1px solid var(--border-color)', borderRadius: '6px', marginBottom: '16px' }}>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '8px' }}>
+                                        <span>Pages to export:</span>
+                                        <span style={{ fontWeight: 'bold', color: 'var(--text-primary)' }}>{rearrangePageOrder.length} pages</span>
+                                      </div>
+                                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                                        <span>Original pages:</span>
+                                        <span style={{ color: 'var(--text-muted)' }}>{rearrangePdfPages.length} pages</span>
+                                      </div>
+                                    </div>
+                                    <button
+                                      className="btn"
+                                      style={{
+                                        width: '100%',
+                                        justifyContent: 'center',
+                                        backgroundColor: 'var(--bg-search)',
+                                        border: '1px solid var(--border-color)',
+                                        color: 'var(--text-primary)'
+                                      }}
+                                      onClick={() => {
+                                        const initialOrder = [];
+                                        for (let i = 1; i <= rearrangePdfPages.length; i++) {
+                                          initialOrder.push({ pageNum: i, id: `page-${i}-${Date.now()}-${Math.random()}` });
+                                        }
+                                        setRearrangePageOrder(initialOrder);
+                                        setRearrangePageRotations({});
+                                      }}
+                                    >
+                                      Reset Order & Rotations
+                                    </button>
+                                  </>
+                                )}
+
                                 {/* Settings: PAGE NUMBERS */}
                                 {currentView === 'tool-page-numbers' && (
                                   <>
@@ -3098,8 +8025,8 @@ export default function PDFMasterDashboard() {
                                           type="text" 
                                           className="form-input" 
                                           placeholder="e.g. 2-10, 15" 
-                                          value={pageNumberCustomRange}
-                                          onChange={(e) => setPageNumberCustomRange(e.target.value)}
+                                          value={pageNumberCustomRangeVal}
+                                          onChange={(e) => setPageNumberCustomRangeVal(e.target.value)}
                                         />
                                       </div>
                                     )}
@@ -3323,6 +8250,34 @@ export default function PDFMasterDashboard() {
                                       />
                                       <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px', lineHeight: 1.5 }}>
                                         This password will be required to open the PDF. We use AES-128 bit military-grade encryption.
+                                      </p>
+                                    </div>
+                                  </>
+                                )}
+
+                                {/* Settings: REDACT PDF */}
+                                {currentView === 'tool-redact' && (
+                                  <>
+                                    <div className="form-group" style={{ marginBottom: '16px' }}>
+                                      <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '8px', lineHeight: 1.5 }}>
+                                        Draw rectangles directly over the PDF preview to mark sensitive information. 
+                                        The areas will be permanently flattened and scrubbed from the document.
+                                      </p>
+                                    </div>
+                                    <div className="form-group" style={{ marginBottom: '16px' }}>
+                                      <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <EyeOff size={16} /> Optional: Words to Redact
+                                      </label>
+                                      <input 
+                                        type="text" 
+                                        className="form-input" 
+                                        placeholder="e.g. password, confidential, ssn" 
+                                        value={wordsToRedactVal}
+                                        onChange={(e) => setWordsToRedactVal(e.target.value)}
+                                        style={{ border: '1px solid var(--primary)', backgroundColor: '#fff', fontSize: '1rem', padding: '12px' }}
+                                      />
+                                      <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '8px', lineHeight: 1.5 }}>
+                                        Enter comma-separated words. We will automatically find and black out these words in addition to your drawn boxes.
                                       </p>
                                     </div>
                                   </>
@@ -3557,6 +8512,111 @@ export default function PDFMasterDashboard() {
                                         </label>
                                       </div>
                                     )}
+
+                                    <div className="form-group" style={{ marginTop: '12px' }}>
+                                      <label className="form-label">Page Selection Mode</label>
+                                      <select 
+                                        className="form-select"
+                                        value={extractTextRangeMode}
+                                        onChange={(e) => {
+                                          const mode = e.target.value;
+                                          setExtractTextRangeMode(mode);
+                                          if (mode === 'all') {
+                                            setExtractTextRange('');
+                                            setExtractTextSelectedPages(new Set());
+                                          } else {
+                                            setExtractTextRange('1');
+                                            setExtractTextSelectedPages(new Set([1]));
+                                          }
+                                        }}
+                                      >
+                                        <option value="all">Extract Text from All Pages</option>
+                                        <option value="selected">Extract Text from Selected Pages</option>
+                                      </select>
+                                    </div>
+
+                                    {extractTextRangeMode === 'selected' && (
+                                      <div className="form-group" style={{ marginTop: '12px' }}>
+                                        <label className="form-label">Pages to Extract From</label>
+                                        <input 
+                                          type="text" 
+                                          className="form-input" 
+                                          placeholder="e.g. 1, 3, 5-7"
+                                          value={extractTextRange}
+                                          onChange={(e) => {
+                                            const val = e.target.value;
+                                            setExtractTextRange(val);
+                                            const parsed = parsePageRanges(val, extractTextPages.length);
+                                            setExtractTextSelectedPages(parsed);
+                                          }}
+                                          style={{ border: '1px solid var(--border-color)', backgroundColor: '#fff' }}
+                                        />
+                                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' }}>
+                                          <button 
+                                            type="button" 
+                                            className="btn" 
+                                            style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                            onClick={() => {
+                                              const oddPages = new Set();
+                                              for (let i = 1; i <= extractTextPages.length; i += 2) {
+                                                oddPages.add(i);
+                                              }
+                                              setExtractTextSelectedPages(oddPages);
+                                              setExtractTextRange(formatPageRanges(Array.from(oddPages)));
+                                            }}
+                                          >
+                                            Select Odd
+                                          </button>
+                                          <button 
+                                            type="button" 
+                                            className="btn" 
+                                            style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                            onClick={() => {
+                                              const evenPages = new Set();
+                                              for (let i = 2; i <= extractTextPages.length; i += 2) {
+                                                evenPages.add(i);
+                                              }
+                                              setExtractTextSelectedPages(evenPages);
+                                              setExtractTextRange(formatPageRanges(Array.from(evenPages)));
+                                            }}
+                                          >
+                                            Select Even
+                                          </button>
+                                          <button 
+                                            type="button" 
+                                            className="btn" 
+                                            style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                            onClick={() => {
+                                              const inverted = new Set();
+                                              for (let i = 1; i <= extractTextPages.length; i++) {
+                                                if (!extractTextSelectedPages.has(i)) {
+                                                  inverted.add(i);
+                                                }
+                                              }
+                                              setExtractTextSelectedPages(inverted);
+                                              setExtractTextRange(formatPageRanges(Array.from(inverted).sort((a,b)=>a-b)));
+                                            }}
+                                          >
+                                            Invert
+                                          </button>
+                                          <button 
+                                            type="button" 
+                                            className="btn" 
+                                            style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                            onClick={() => {
+                                              const empty = new Set();
+                                              setExtractTextSelectedPages(empty);
+                                              setExtractTextRange('');
+                                            }}
+                                          >
+                                            Clear
+                                          </button>
+                                        </div>
+                                        <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '8px', lineHeight: '1.4' }}>
+                                          Specify page numbers or ranges separated by commas, or click the page previews on the left.
+                                        </p>
+                                      </div>
+                                    )}
                                   </>
                                 )}
 
@@ -3589,7 +8649,7 @@ export default function PDFMasterDashboard() {
                                         step="1"
                                         style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer', marginBottom: '8px' }}
                                         value={pdfToImgQuality}
-                                        onChange={(e) => setPdfToImgQuality(parseInt(e.target.value))}
+                                        onChange={(e) => setpdfToImgQuality(parseInt(e.target.value))}
                                       />
                                       <div style={{
                                         display: 'flex',
@@ -3638,6 +8698,753 @@ export default function PDFMasterDashboard() {
                                     </div>
                                   </>
                                 )}
+
+                                {/* Settings: REMOVE PAGES */}
+                                {currentView === 'tool-remove-pages' && (
+                                  <>
+                                    <div className="form-group">
+                                      <label className="form-label">Pages to Remove</label>
+                                      <input 
+                                         type="text" 
+                                         className="form-input" 
+                                         placeholder="e.g. 2, 4-6, 9"
+                                         value={removePagesRange}
+                                         onChange={(e) => {
+                                           const val = e.target.value;
+                                           setRemovePagesRange(val);
+                                           const parsed = parsePageRanges(val, removePdfPages.length);
+                                           if (parsed.size < removePdfPages.length) {
+                                             setRemoveSelectedPages(parsed);
+                                           }
+                                         }}
+                                         style={{ border: '1px solid var(--border-color)', backgroundColor: '#fff' }}
+                                       />
+                                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' }}>
+                                         <button 
+                                           type="button" 
+                                           className="btn" 
+                                           style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                           onClick={() => {
+                                             const oddPages = new Set();
+                                             for (let i = 1; i <= removePdfPages.length; i += 2) {
+                                               oddPages.add(i);
+                                             }
+                                             if (oddPages.size < removePdfPages.length) {
+                                               setRemoveSelectedPages(oddPages);
+                                               setRemovePagesRange(formatPageRanges(Array.from(oddPages)));
+                                             }
+                                           }}
+                                         >
+                                           Select Odd
+                                         </button>
+                                         <button 
+                                           type="button" 
+                                           className="btn" 
+                                           style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                           onClick={() => {
+                                             const evenPages = new Set();
+                                             for (let i = 2; i <= removePdfPages.length; i += 2) {
+                                               evenPages.add(i);
+                                             }
+                                             if (evenPages.size < removePdfPages.length) {
+                                               setRemoveSelectedPages(evenPages);
+                                               setRemovePagesRange(formatPageRanges(Array.from(evenPages)));
+                                             }
+                                           }}
+                                         >
+                                           Select Even
+                                         </button>
+                                         <button 
+                                           type="button" 
+                                           className="btn" 
+                                           style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                           onClick={() => {
+                                             const inverted = new Set();
+                                             for (let i = 1; i <= removePdfPages.length; i++) {
+                                               if (!removeSelectedPages.has(i)) {
+                                                 inverted.add(i);
+                                               }
+                                             }
+                                             if (inverted.size < removePdfPages.length && inverted.size > 0) {
+                                               setRemoveSelectedPages(inverted);
+                                               setRemovePagesRange(formatPageRanges(Array.from(inverted).sort((a,b)=>a-b)));
+                                             } else {
+                                               alert("Cannot invert: A PDF must contain at least 1 page!");
+                                             }
+                                           }}
+                                         >
+                                           Invert
+                                         </button>
+                                         <button 
+                                           type="button" 
+                                           className="btn" 
+                                           style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                           onClick={() => {
+                                             const empty = new Set();
+                                             setRemoveSelectedPages(empty);
+                                             setRemovePagesRange('');
+                                           }}
+                                         >
+                                           Clear
+                                         </button>
+                                       </div>
+                                       <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '8px', lineHeight: '1.4' }}>
+                                         Specify page numbers or ranges separated by commas, or click the page previews above.
+                                       </p>
+                                    </div>
+                                  </>
+                                )}
+
+                                {/* Settings: EXTRACT PAGES */}
+                                {currentView === 'tool-extract-pages' && (
+                                  <>
+                                    <div className="form-group">
+                                      <label className="form-label">Extraction Mode</label>
+                                      <select 
+                                        className="form-select"
+                                        value={extractPagesMode}
+                                        onChange={(e) => setExtractPagesMode(e.target.value)}
+                                      >
+                                        <option value="selected">Extract Specified Pages</option>
+                                        <option value="all">Extract Every Single Page</option>
+                                      </select>
+                                    </div>
+                                    {extractPagesMode === 'selected' && (
+                                      <div className="form-group">
+                                        <label className="form-label">Pages to Extract</label>
+                                        <input 
+                                           type="text" 
+                                           className="form-input" 
+                                           placeholder="e.g. 1, 3, 5-7"
+                                           value={extractPagesRange}
+                                           onChange={(e) => {
+                                             const val = e.target.value;
+                                             setExtractPagesRange(val);
+                                             const parsed = parsePageRanges(val, extractPdfPages.length);
+                                             setExtractSelectedPages(parsed);
+                                           }}
+                                           style={{ border: '1px solid var(--border-color)', backgroundColor: '#fff' }}
+                                         />
+                                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '12px' }}>
+                                           <button 
+                                             type="button" 
+                                             className="btn" 
+                                             style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                             onClick={() => {
+                                               const oddPages = new Set();
+                                               for (let i = 1; i <= extractPdfPages.length; i += 2) {
+                                                 oddPages.add(i);
+                                               }
+                                               setExtractSelectedPages(oddPages);
+                                               setExtractPagesRange(formatPageRanges(Array.from(oddPages)));
+                                             }}
+                                           >
+                                             Select Odd
+                                           </button>
+                                           <button 
+                                             type="button" 
+                                             className="btn" 
+                                             style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                             onClick={() => {
+                                               const evenPages = new Set();
+                                               for (let i = 2; i <= extractPdfPages.length; i += 2) {
+                                                 evenPages.add(i);
+                                               }
+                                               setExtractSelectedPages(evenPages);
+                                               setExtractPagesRange(formatPageRanges(Array.from(evenPages)));
+                                             }}
+                                           >
+                                             Select Even
+                                           </button>
+                                           <button 
+                                             type="button" 
+                                             className="btn" 
+                                             style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                             onClick={() => {
+                                               const inverted = new Set();
+                                               for (let i = 1; i <= extractPdfPages.length; i++) {
+                                                 if (!extractSelectedPages.has(i)) {
+                                                   inverted.add(i);
+                                                 }
+                                               }
+                                               setExtractSelectedPages(inverted);
+                                               setExtractPagesRange(formatPageRanges(Array.from(inverted).sort((a,b)=>a-b)));
+                                             }}
+                                           >
+                                             Invert
+                                           </button>
+                                           <button 
+                                             type="button" 
+                                             className="btn" 
+                                             style={{ padding: '6px', fontSize: '0.72rem', justifyContent: 'center', backgroundColor: 'var(--bg-search)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+                                             onClick={() => {
+                                               const empty = new Set();
+                                               setExtractSelectedPages(empty);
+                                               setExtractPagesRange('');
+                                             }}
+                                           >
+                                             Clear
+                                           </button>
+                                         </div>
+                                         <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '8px', lineHeight: '1.4' }}>
+                                           Specify page numbers or ranges separated by commas, or click the page previews above.
+                                         </p>
+                                      </div>
+                                    )}
+                                  </>
+                                )}
+
+                                {/* Settings: SCAN TO PDF */}
+                                {currentView === 'tool-scan-to-pdf' && (
+                                  <>
+                                    <div className="form-group">
+                                      <label className="form-label">Capture Source</label>
+                                      <select 
+                                        className="form-select"
+                                        value={scanSource}
+                                        onChange={(e) => setScanSource(e.target.value)}
+                                      >
+                                        <option value="webcam">Camera / Webcam</option>
+                                        <option value="scanner">Hardware Scanner (WIA/TWAIN)</option>
+                                      </select>
+                                    </div>
+                                    <div className="form-group">
+                                      <label className="form-label">Resolution / Quality</label>
+                                      <select 
+                                        className="form-select"
+                                        value={scanResolution}
+                                        onChange={(e) => setScanResolution(e.target.value)}
+                                      >
+                                        <option value="150">150 DPI (Fast / Low Size)</option>
+                                        <option value="300">300 DPI (Standard / Clear)</option>
+                                        <option value="600">600 DPI (High Quality)</option>
+                                      </select>
+                                    </div>
+                                    <div className="form-group">
+                                      <label className="form-label">Color Mode</label>
+                                      <select 
+                                        className="form-select"
+                                        value={scanColorMode}
+                                        onChange={(e) => setScanColorMode(e.target.value)}
+                                      >
+                                        <option value="color">Full Color</option>
+                                        <option value="grayscale">Grayscale</option>
+                                        <option value="mono">Black & White (Monochrome)</option>
+                                      </select>
+                                    </div>
+                                     <div className="form-group">
+                                       <label style={{ fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                                         <input 
+                                           type="checkbox" 
+                                           checked={scanOcrSearchable} 
+                                           onChange={(e) => setScanOcrSearchable(e.target.checked)} 
+                                           style={{ accentColor: 'var(--primary)', width: '16px', height: '16px' }} 
+                                         />
+                                         <span style={{ fontWeight: 600 }}>Make Searchable PDF (AI OCR)</span>
+                                       </label>
+                                     </div>
+                                  </>
+                                )}
+
+                                {/* Settings: REPAIR PDF */}
+                                {currentView === 'tool-repair' && (
+                                  <>
+                                    <div className="form-group">
+                                      <label className="form-label">Repair Level</label>
+                                      <select 
+                                        className="form-select"
+                                        value={repairLevel}
+                                        onChange={(e) => setRepairLevel(e.target.value)}
+                                      >
+                                        <option value="standard">Standard Scan (Fix structural headers/footers)</option>
+                                        <option value="deep">Deep Recovery (Rebuild cross-references & catalog)</option>
+                                      </select>
+                                    </div>
+                                    <div className="form-group">
+                                      <label style={{ fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                                        <input 
+                                          type="checkbox" 
+                                          checked={repairRebuildCatalog} 
+                                          onChange={(e) => setRepairRebuildCatalog(e.target.checked)} 
+                                          style={{ accentColor: 'var(--primary)', width: '16px', height: '16px' }} 
+                                        />
+                                        <span style={{ fontWeight: 600 }}>Force rebuild catalog structures</span>
+                                      </label>
+                                    </div>
+                                  </>
+                                )}
+
+                                {/* Settings: CROP PDF */}
+                                {currentView === 'tool-crop' && (
+                                  <>
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                                      <div className="form-group">
+                                        <label className="form-label">Top Margin (px)</label>
+                                        <input 
+                                          type="number" 
+                                          className="form-input"
+                                          value={cropMarginTop}
+                                          onChange={(e) => setCropMarginTop(parseInt(e.target.value) || 0)}
+                                          style={{ border: '1px solid var(--border-color)', backgroundColor: '#fff' }}
+                                        />
+                                      </div>
+                                      <div className="form-group">
+                                        <label className="form-label">Bottom Margin (px)</label>
+                                        <input 
+                                          type="number" 
+                                          className="form-input"
+                                          value={cropMarginBottom}
+                                          onChange={(e) => setCropMarginBottom(parseInt(e.target.value) || 0)}
+                                          style={{ border: '1px solid var(--border-color)', backgroundColor: '#fff' }}
+                                        />
+                                      </div>
+                                      <div className="form-group">
+                                        <label className="form-label">Left Margin (px)</label>
+                                        <input 
+                                          type="number" 
+                                          className="form-input"
+                                          value={cropMarginLeft}
+                                          onChange={(e) => setCropMarginLeft(parseInt(e.target.value) || 0)}
+                                          style={{ border: '1px solid var(--border-color)', backgroundColor: '#fff' }}
+                                        />
+                                      </div>
+                                      <div className="form-group">
+                                        <label className="form-label">Right Margin (px)</label>
+                                        <input 
+                                          type="number" 
+                                          className="form-input"
+                                          value={cropMarginRight}
+                                          onChange={(e) => setCropMarginRight(parseInt(e.target.value) || 0)}
+                                          style={{ border: '1px solid var(--border-color)', backgroundColor: '#fff' }}
+                                        />
+                                      </div>
+                                    </div>
+                                    <p style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '4px', lineHeight: '1.4' }}>
+                                      Define margins to crop off each page layout. Positive values crop inwards.
+                                    </p>
+                                  </>
+                                )}
+
+                                {/* Settings: EDIT PDF */}
+                                {currentView === 'tool-edit' && (() => {
+                                  let selectedAnnot = null;
+                                  let selectedPage = null;
+                                  if (selectedAnnotationId) {
+                                    for (const pageNum in editAnnotations) {
+                                      const a = editAnnotations[pageNum].find(item => item.id === selectedAnnotationId);
+                                      if (a) {
+                                        selectedAnnot = a;
+                                        selectedPage = pageNum;
+                                        break;
+                                      }
+                                    }
+                                  }
+
+                                  return (
+                                    <>
+                                      {selectedAnnot ? (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                          {/* Section Title */}
+                                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>
+                                            <h4 style={{ fontFamily: 'Outfit', fontWeight: 600, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                              {selectedAnnot.type === 'text' ? <Type size={16} style={{ color: '#ff4a5a' }} /> : <Sliders size={16} style={{ color: '#ff4a5a' }} />}
+                                              <span style={{ textTransform: 'capitalize' }}>{selectedAnnot.type === 'shape' ? `${selectedAnnot.shapeType} Shape` : `${selectedAnnot.type} Options`}</span>
+                                            </h4>
+                                            <button 
+                                              onClick={() => setSelectedAnnotationId(null)}
+                                              style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-muted)' }}
+                                              title="Deselect element"
+                                            >
+                                              <X size={16} />
+                                            </button>
+                                          </div>
+
+                                          {/* Text properties */}
+                                          {selectedAnnot.type === 'text' && (
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                              <div className="form-group">
+                                                <label className="form-label" style={{ fontSize: '0.7rem' }}>Font Family</label>
+                                                <select 
+                                                  className="form-select"
+                                                  value={selectedAnnot.fontFamily || 'Helvetica'} 
+                                                  onChange={(e) => updateAnnotationStyle(selectedAnnot.id, 'fontFamily', e.target.value, selectedPage)}
+                                                  style={{ backgroundColor: 'var(--bg-search)', fontSize: '0.8rem' }}
+                                                >
+                                                  <option value="Helvetica">Helvetica (Sans-Serif)</option>
+                                                  <option value="Courier">Courier (Monospace)</option>
+                                                  <option value="TimesRoman">Times Roman (Serif)</option>
+                                                </select>
+                                              </div>
+
+                                              <div style={{ display: 'flex', gap: '12px', alignItems: 'end' }}>
+                                                <div className="form-group" style={{ flex: 1 }}>
+                                                  <label className="form-label" style={{ fontSize: '0.7rem' }}>Font Size</label>
+                                                  <div style={{ display: 'flex', alignItems: 'center' }}>
+                                                    <button 
+                                                      type="button"
+                                                      onClick={() => updateAnnotationStyle(selectedAnnot.id, 'fontSize', Math.max(8, (selectedAnnot.fontSize || 14) - 1), selectedPage)}
+                                                      style={{ border: '1px solid var(--border-color)', borderRight: 'none', borderTopLeftRadius: '8px', borderBottomLeftRadius: '8px', width: '32px', height: '36px', background: 'var(--bg-search)', cursor: 'pointer', color: 'var(--text-primary)' }}
+                                                    >
+                                                      -
+                                                    </button>
+                                                    <input 
+                                                      type="number" 
+                                                      min="8" 
+                                                      max="72" 
+                                                      value={selectedAnnot.fontSize || 14} 
+                                                      onChange={(e) => updateAnnotationStyle(selectedAnnot.id, 'fontSize', Math.max(8, parseInt(e.target.value) || 12), selectedPage)}
+                                                      style={{ width: '40px', height: '36px', border: '1px solid var(--border-color)', textAlign: 'center', fontSize: '0.8rem', outline: 'none', background: '#fff', color: '#000' }}
+                                                    />
+                                                    <button 
+                                                      type="button"
+                                                      onClick={() => updateAnnotationStyle(selectedAnnot.id, 'fontSize', Math.min(72, (selectedAnnot.fontSize || 14) + 1), selectedPage)}
+                                                      style={{ border: '1px solid var(--border-color)', borderLeft: 'none', borderTopRightRadius: '8px', borderBottomRightRadius: '8px', width: '32px', height: '36px', background: 'var(--bg-search)', cursor: 'pointer', color: 'var(--text-primary)' }}
+                                                    >
+                                                      +
+                                                    </button>
+                                                  </div>
+                                                </div>
+
+                                                <div className="form-group" style={{ flex: 1 }}>
+                                                  <label className="form-label" style={{ fontSize: '0.7rem' }}>Styles</label>
+                                                  <div style={{ display: 'flex', gap: '4px' }}>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => updateAnnotationStyle(selectedAnnot.id, 'isBold', !selectedAnnot.isBold, selectedPage)}
+                                                      style={{ 
+                                                        flex: 1, 
+                                                        height: '36px', 
+                                                        borderRadius: '8px', 
+                                                        border: '1px solid var(--border-color)',
+                                                        background: selectedAnnot.isBold ? 'var(--primary)' : 'var(--bg-search)', 
+                                                        color: selectedAnnot.isBold ? '#fff' : 'var(--text-secondary)', 
+                                                        fontWeight: 'bold', 
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.15s ease'
+                                                      }}
+                                                    >
+                                                      B
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => updateAnnotationStyle(selectedAnnot.id, 'isItalic', !selectedAnnot.isItalic, selectedPage)}
+                                                      style={{ 
+                                                        flex: 1, 
+                                                        height: '36px', 
+                                                        borderRadius: '8px', 
+                                                        border: '1px solid var(--border-color)',
+                                                        background: selectedAnnot.isItalic ? 'var(--primary)' : 'var(--bg-search)', 
+                                                        color: selectedAnnot.isItalic ? '#fff' : 'var(--text-secondary)', 
+                                                        fontStyle: 'italic', 
+                                                        fontWeight: 'bold', 
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.15s ease'
+                                                      }}
+                                                    >
+                                                      I
+                                                    </button>
+                                                  </div>
+                                                </div>
+                                              </div>
+
+                                              <div className="form-group">
+                                                <label className="form-label" style={{ fontSize: '0.7rem' }}>Text Color</label>
+                                                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                                                  <input 
+                                                    type="color" 
+                                                    value={selectedAnnot.color || '#000000'} 
+                                                    onChange={(e) => updateAnnotationStyle(selectedAnnot.id, 'color', e.target.value, selectedPage)} 
+                                                    style={{ width: '36px', height: '36px', border: '1px solid var(--border-color)', borderRadius: '8px', cursor: 'pointer', padding: 0 }}
+                                                  />
+                                                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                                                    {['#000000', '#ffffff', '#ef4444', '#3b82f6', '#10b981', '#f59e0b'].map(c => (
+                                                      <button
+                                                        key={c}
+                                                        type="button"
+                                                        onClick={() => updateAnnotationStyle(selectedAnnot.id, 'color', c, selectedPage)}
+                                                        style={{
+                                                          width: '20px',
+                                                          height: '20px',
+                                                          borderRadius: '50%',
+                                                          background: c,
+                                                          border: c === '#ffffff' ? '1px solid #ccc' : 'none',
+                                                          cursor: 'pointer',
+                                                          boxShadow: selectedAnnot.color === c ? '0 0 0 2px var(--primary)' : 'none',
+                                                        }}
+                                                      />
+                                                    ))}
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          )}
+
+                                          {/* Shape/Drawing properties */}
+                                          {(selectedAnnot.type === 'shape' || selectedAnnot.type === 'drawing') && (
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                              {selectedAnnot.shapeType !== 'highlight' && selectedAnnot.shapeType !== 'whiteout' && (
+                                                <div className="form-group">
+                                                  <label className="form-label" style={{ fontSize: '0.7rem' }}>Border Color</label>
+                                                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                                                    <input 
+                                                      type="color" 
+                                                      value={selectedAnnot.color || '#ff0000'} 
+                                                      onChange={(e) => updateAnnotationStyle(selectedAnnot.id, 'color', e.target.value, selectedPage)} 
+                                                      style={{ width: '36px', height: '36px', border: '1px solid var(--border-color)', borderRadius: '8px', cursor: 'pointer', padding: 0 }}
+                                                    />
+                                                    <div style={{ display: 'flex', gap: '4px' }}>
+                                                      {['#ff0000', '#00ff00', '#2563eb', '#ffff00', '#ffffff', '#000000'].map(c => (
+                                                        <button
+                                                          key={c}
+                                                          type="button"
+                                                          onClick={() => updateAnnotationStyle(selectedAnnot.id, 'color', c, selectedPage)}
+                                                          style={{
+                                                            width: '20px',
+                                                            height: '20px',
+                                                            borderRadius: '50%',
+                                                            background: c,
+                                                            border: c === '#ffffff' ? '1px solid #ccc' : 'none',
+                                                            cursor: 'pointer',
+                                                            boxShadow: selectedAnnot.color === c ? '0 0 0 2px var(--primary)' : 'none',
+                                                          }}
+                                                        />
+                                                      ))}
+                                                    </div>
+                                                  </div>
+                                                </div>
+                                              )}
+
+                                              {selectedAnnot.type === 'shape' && ['rectangle', 'circle'].includes(selectedAnnot.shapeType) && (
+                                                <div className="form-group">
+                                                  <label className="form-label" style={{ fontSize: '0.7rem' }}>Fill Color</label>
+                                                  <select
+                                                    className="form-select"
+                                                    value={selectedAnnot.fillColor || 'transparent'}
+                                                    onChange={(e) => updateAnnotationStyle(selectedAnnot.id, 'fillColor', e.target.value, selectedPage)}
+                                                    style={{ backgroundColor: 'var(--bg-search)', fontSize: '0.8rem' }}
+                                                  >
+                                                    <option value="transparent">Transparent</option>
+                                                    <option value="#ff0000">Red</option>
+                                                    <option value="#00ff00">Green</option>
+                                                    <option value="#2563eb">Blue</option>
+                                                    <option value="#ffff00">Yellow</option>
+                                                    <option value="#ffffff">White</option>
+                                                    <option value="#000000">Black</option>
+                                                  </select>
+                                                </div>
+                                              )}
+
+                                              {selectedAnnot.shapeType !== 'highlight' && selectedAnnot.shapeType !== 'whiteout' && (
+                                                <div className="form-group">
+                                                  <label className="form-label" style={{ fontSize: '0.7rem' }}>Thickness</label>
+                                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                    <input 
+                                                      type="range" 
+                                                      min="1" 
+                                                      max="20" 
+                                                      value={selectedAnnot.strokeWidth || 3} 
+                                                      onChange={(e) => updateAnnotationStyle(selectedAnnot.id, 'strokeWidth', Math.max(1, parseInt(e.target.value) || 2), selectedPage)}
+                                                      style={{ flex: 1, accentColor: 'var(--primary)', cursor: 'pointer' }}
+                                                    />
+                                                    <span style={{ fontSize: '0.8rem', fontWeight: 600, minWidth: '24px', textAlign: 'right' }}>{selectedAnnot.strokeWidth || 3}px</span>
+                                                  </div>
+                                                </div>
+                                              )}
+
+                                              <div className="form-group">
+                                                <label className="form-label" style={{ fontSize: '0.7rem' }}>Opacity</label>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                  <input 
+                                                    type="range" 
+                                                    min="10" 
+                                                    max="100" 
+                                                    value={(selectedAnnot.opacity !== undefined ? selectedAnnot.opacity : 1.0) * 100} 
+                                                    onChange={(e) => updateAnnotationStyle(selectedAnnot.id, 'opacity', Number(e.target.value) / 100, selectedPage)}
+                                                    style={{ flex: 1, accentColor: 'var(--primary)', cursor: 'pointer' }}
+                                                  />
+                                                  <span style={{ fontSize: '0.8rem', fontWeight: 600, minWidth: '32px', textAlign: 'right' }}>{Math.round((selectedAnnot.opacity !== undefined ? selectedAnnot.opacity : 1.0) * 100)}%</span>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          )}
+
+                                          {/* Image properties */}
+                                          {selectedAnnot.type === 'image' && (
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                                              <div className="form-group">
+                                                <label className="form-label" style={{ fontSize: '0.7rem' }}>Opacity</label>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                  <input 
+                                                    type="range" 
+                                                    min="10" 
+                                                    max="100" 
+                                                    value={(selectedAnnot.opacity !== undefined ? selectedAnnot.opacity : 1.0) * 100} 
+                                                    onChange={(e) => updateAnnotationStyle(selectedAnnot.id, 'opacity', Number(e.target.value) / 100, selectedPage)}
+                                                    style={{ flex: 1, accentColor: 'var(--primary)', cursor: 'pointer' }}
+                                                  />
+                                                  <span style={{ fontSize: '0.8rem', fontWeight: 600, minWidth: '32px', textAlign: 'right' }}>{Math.round((selectedAnnot.opacity !== undefined ? selectedAnnot.opacity : 1.0) * 100)}%</span>
+                                                </div>
+                                              </div>
+                                            </div>
+                                          )}
+
+                                          {/* Delete button */}
+                                          <button 
+                                            type="button"
+                                            className="btn btn-danger"
+                                            onClick={() => deleteAnnotation(selectedAnnot.id)}
+                                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '10px', marginTop: '8px' }}
+                                          >
+                                            <Trash2 size={16} />
+                                            <span>Delete Element</span>
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                          <h4 style={{ fontFamily: 'Outfit', fontWeight: 600, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                            <FileText size={16} style={{ color: 'var(--primary)' }} />
+                                            <span>Document Info</span>
+                                          </h4>
+                                          
+                                          {/* File info card */}
+                                          <div style={{ padding: '12px', backgroundColor: 'var(--bg-search)', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                                            <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)', wordBreak: 'break-all' }}>
+                                              {selectedFiles[0]?.name || 'document.pdf'}
+                                            </div>
+                                            <div style={{ display: 'flex', gap: '12px', marginTop: '6px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                              <span>{selectedFiles[0] ? `${(selectedFiles[0].size / 1024 / 1024).toFixed(2)} MB` : ''}</span>
+                                              <span>•</span>
+                                              <span>{editPages.length} Pages</span>
+                                            </div>
+                                          </div>
+
+                                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '8px', lineHeight: '1.4' }}>
+                                            <p style={{ margin: 0 }}><strong>💡 Editing Tips:</strong></p>
+                                            <ul style={{ paddingLeft: '16px', margin: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                              <li>Use the floating toolbar in the center to add text, drawings, and shapes.</li>
+                                              <li>Select any added element on the canvas to open formatting styles.</li>
+                                              <li>Drag items to relocate them, and pull corners/handles to resize shapes.</li>
+                                            </ul>
+                                          </div>
+                                        </div>
+                                      )}
+                                    </>
+                                  );
+                                })()}
+
+                                {/* Settings: PDF FORMS */}
+                                {currentView === 'tool-pdf-forms' && (
+                                  <>
+                                    <div className="form-group">
+                                      <label className="form-label">Interactive Field Type</label>
+                                      <select 
+                                        className="form-select"
+                                        value={formFieldType}
+                                        onChange={(e) => setFormFieldType(e.target.value)}
+                                      >
+                                        <option value="text">Text Entry Box</option>
+                                        <option value="checkbox">Checkbox</option>
+                                        <option value="radio">Radio Button Options</option>
+                                        <option value="signature">Digital Signature Container</option>
+                                      </select>
+                                    </div>
+                                    <div className="form-group">
+                                      <label className="form-label">Field Name</label>
+                                      <input 
+                                        type="text" 
+                                        className="form-input"
+                                        placeholder="e.g. FirstName, Signature1"
+                                        value={formFieldName}
+                                        onChange={(e) => setFormFieldName(e.target.value)}
+                                        style={{ border: '1px solid var(--border-color)', backgroundColor: '#fff' }}
+                                      />
+                                    </div>
+                                  </>
+                                )}
+
+                                {/* Settings: SIGN PDF */}
+                                {currentView === 'tool-sign' && (
+                                  <>
+                                    <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+                                      <button 
+                                        className="btn" 
+                                        style={{ 
+                                          flex: 1, 
+                                          justifyContent: 'center',
+                                          backgroundColor: signType === 'text' ? 'var(--primary)' : 'var(--bg-search)',
+                                          color: signType === 'text' ? '#ffffff' : 'var(--text-primary)',
+                                          border: `1px solid ${signType === 'text' ? 'var(--primary)' : 'var(--border-color)'}`,
+                                          padding: '10px 4px'
+                                        }}
+                                        onClick={() => setSignType('text')}
+                                      >
+                                        Type Sign
+                                      </button>
+                                      <button 
+                                        className="btn" 
+                                        style={{ 
+                                          flex: 1, 
+                                          justifyContent: 'center',
+                                          backgroundColor: signType === 'draw' ? 'var(--primary)' : 'var(--bg-search)',
+                                          color: signType === 'draw' ? '#ffffff' : 'var(--text-primary)',
+                                          border: `1px solid ${signType === 'draw' ? 'var(--primary)' : 'var(--border-color)'}`,
+                                          padding: '10px 4px'
+                                        }}
+                                        onClick={() => setSignType('draw')}
+                                      >
+                                        Draw Sign
+                                      </button>
+                                    </div>
+
+                                    {signType === 'text' && (
+                                      <div className="form-group">
+                                        <label className="form-label">Signature Text</label>
+                                        <input 
+                                          type="text" 
+                                          className="form-input"
+                                          placeholder="Type your name..."
+                                          value={signText}
+                                          onChange={(e) => setSignText(e.target.value)}
+                                          style={{ border: '1px solid var(--border-color)', backgroundColor: '#fff' }}
+                                        />
+                                      </div>
+                                    )}
+
+                                    {signType === 'draw' && (
+                                      <div className="form-group">
+                                        <label className="form-label">Draw Pad</label>
+                                        <div style={{ 
+                                          width: '100%', 
+                                          height: '120px', 
+                                          border: '2px dashed var(--border-color)', 
+                                          borderRadius: '8px', 
+                                          backgroundColor: '#fff', 
+                                          display: 'flex', 
+                                          alignItems: 'center', 
+                                          justifyContent: 'center',
+                                          cursor: 'crosshair',
+                                          fontSize: '0.85rem',
+                                          color: 'var(--text-muted)'
+                                        }}>
+                                          Click and Drag to sign
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    <div className="form-group">
+                                      <label className="form-label">Ink Color</label>
+                                      <select 
+                                        className="form-select"
+                                        value={signColor}
+                                        onChange={(e) => setSignColor(e.target.value)}
+                                      >
+                                        <option value="#000000">Black Ink</option>
+                                        <option value="#0000ff">Blue Ink</option>
+                                        <option value="#ff0000">Red Ink</option>
+                                      </select>
+                                    </div>
+                                  </>
+                                )}
                               </div>
                             ) : (
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -3659,7 +9466,7 @@ export default function PDFMasterDashboard() {
                                 onClick={currentView === 'pdf-to-image' || currentView === 'tool-pdf-to-image' ? renderPdfToImageFrontend : executeCorePdfOperation}
                               >
                                 <Play size={16} />
-                                <span>Execute Task</span>
+                                <span>{currentView === 'tool-edit' ? 'Edit PDF' : currentView === 'tool-compress' ? 'Compress PDF' : currentView === 'tool-merge' ? 'Merge PDF' : currentView === 'tool-split' ? 'Split PDF' : currentView === 'tool-redact' ? 'Redact PDF' : currentView === 'tool-rotate' ? 'Rotate PDF' : currentView === 'tool-page-numbers' ? 'Add Page Numbers' : currentView === 'tool-unlock' ? 'Unlock PDF' : currentView === 'tool-protect' ? 'Protect PDF' : 'Execute Task'}</span>
                               </button>
                             </div>
                           </div>
@@ -3698,7 +9505,7 @@ export default function PDFMasterDashboard() {
                                 : 'Drag & Drop another file to replace or click'}
                             </span>
                             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                              {currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' ? 'Accepts PNG, JPG, JPEG' : 
+                              {currentView === 'tool-ocr' || currentView === 'tool-images-to-pdf' || currentView === 'tool-scan-to-pdf' ? 'Accepts PNG, JPG, JPEG' : 
                                currentView === 'tool-word-to-pdf' ? 'Accepts DOC, DOCX' :
                                currentView === 'tool-powerpoint-to-pdf' ? 'Accepts PPT, PPTX' :
                                currentView === 'tool-excel-to-pdf' ? 'Accepts XLS, XLSX' :
@@ -3716,6 +9523,7 @@ export default function PDFMasterDashboard() {
 
               </div>
 
+              </div>
             </div>
           )}
 
