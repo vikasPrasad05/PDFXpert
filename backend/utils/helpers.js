@@ -55,3 +55,29 @@ export async function extractTextFromPdf(pdfPath) {
     throw new Error('Failed to parse PDF document. It might be corrupt or encrypted.');
   }
 }
+
+/**
+ * Parses page range strings (e.g. "1, 3-5, 8") into a Set of 1-indexed page numbers.
+ */
+export function parsePageRanges(rangeStr, totalPages) {
+  const pages = new Set();
+  if (!rangeStr) return pages;
+  
+  const parts = rangeStr.split(',').map(p => p.trim());
+  for (const part of parts) {
+    if (part.includes('-')) {
+      const [start, end] = part.split('-').map(Number);
+      if (!isNaN(start) && !isNaN(end) && start > 0 && end <= totalPages && start <= end) {
+        for (let p = start; p <= end; p++) {
+          pages.add(p);
+        }
+      }
+    } else {
+      const pageNum = Number(part);
+      if (!isNaN(pageNum) && pageNum > 0 && pageNum <= totalPages) {
+        pages.add(pageNum);
+      }
+    }
+  }
+  return pages;
+}

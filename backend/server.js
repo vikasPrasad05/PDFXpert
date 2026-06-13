@@ -53,8 +53,20 @@ cleanOldFiles(UPLOADS_DIR);
 cleanOldFiles(OUTPUTS_DIR);
 
 // Middleware
+// Allow all local Electron origins:
+// - http://localhost:3000 → Next.js dev server
+// - app:// → Electron custom scheme in production (maps to null origin in CORS)
+// - null → file:// and app:// scheme requests in packaged Electron apps
+const allowedOrigins = ['http://localhost:3000', 'app://./index.html'];
 app.use(cors({
-  origin: ['http://localhost:3000', 'file://'], // Electron development and local file loading
+  origin: (origin, callback) => {
+    // Allow requests with no origin (same-origin, Electron app:// scheme, file://, etc.)
+    if (!origin || allowedOrigins.includes(origin) || origin === 'null') {
+      callback(null, true);
+    } else {
+      callback(new Error(`CORS blocked origin: ${origin}`));
+    }
+  },
   methods: ['GET', 'POST', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-gemini-api-key']
 }));

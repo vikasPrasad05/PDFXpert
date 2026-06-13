@@ -5,6 +5,7 @@ import { promisify } from 'util';
 import { PDFDocument, rgb, degrees, StandardFonts } from 'pdf-lib';
 import AdmZip from 'adm-zip';
 import { createWorker } from 'tesseract.js';
+import { parsePageRanges } from '../utils/helpers.js';
 
 const execPromise = promisify(exec);
 
@@ -704,17 +705,7 @@ export async function addPageNumbers(req, res) {
     const fSize = parseInt(fontSize, 10) || 12;
     const mSize = parseInt(margin, 10) || 30;
 
-    // Parse color hex to rgb
-    const hexToRgb = (hex) => {
-      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-      return result ? {
-        r: parseInt(result[1], 16) / 255,
-        g: parseInt(result[2], 16) / 255,
-        b: parseInt(result[3], 16) / 255
-      } : { r: 0, g: 0, b: 0 };
-    };
-    const cRgb = hexToRgb(color);
-    const fontColor = rgb(cRgb.r, cRgb.g, cRgb.b);
+    const fontColor = hexToRgb(color);
     
     let currentNumber = parseInt(startNumber, 10);
     if (isNaN(currentNumber)) currentNumber = 1;
@@ -1315,33 +1306,6 @@ export async function editPdf(req, res) {
               });
             }
           }
-        } else if (annot.type === 'image') {
-          if (annot.dataUrl) {
-            try {
-              const base64Data = annot.dataUrl.split(',')[1] || annot.dataUrl;
-              const imgBuffer = Buffer.from(base64Data, 'base64');
-              let embeddedImg;
-              if (annot.dataUrl.includes('image/png')) {
-                embeddedImg = await pdfDoc.embedPng(imgBuffer);
-              } else {
-                embeddedImg = await pdfDoc.embedJpg(imgBuffer);
-              }
-              const pdfW = (annot.width / 100) * width;
-              const pdfH = (annot.height / 100) * height;
-              const pdfY = height - (((annot.y + annot.height) / 100) * height);
-              const opacityVal = annot.opacity !== undefined ? parseFloat(annot.opacity) : 1.0;
-
-              page.drawImage(embeddedImg, {
-                x: pdfX,
-                y: pdfY,
-                width: pdfW,
-                height: pdfH,
-                opacity: opacityVal,
-              });
-            } catch (imageErr) {
-              console.error('Failed to embed image annotation:', imageErr);
-            }
-          }
         }
       }
     }
@@ -1365,31 +1329,6 @@ export async function editPdf(req, res) {
   }
 }
 
-/**
- * Helper to parse page range strings (e.g. "1, 3-5, 8") into a Set of 1-indexed page numbers
- */
-function parsePageRanges(rangeStr, totalPages) {
-  const pages = new Set();
-  if (!rangeStr) return pages;
-  
-  const parts = rangeStr.split(',').map(p => p.trim());
-  for (const part of parts) {
-    if (part.includes('-')) {
-      const [start, end] = part.split('-').map(Number);
-      if (!isNaN(start) && !isNaN(end) && start > 0 && end <= totalPages && start <= end) {
-        for (let p = start; p <= end; p++) {
-          pages.add(p);
-        }
-      }
-    } else {
-      const pageNum = Number(part);
-      if (!isNaN(pageNum) && pageNum > 0 && pageNum <= totalPages) {
-        pages.add(pageNum);
-      }
-    }
-  }
-  return pages;
-}
 
 /**
  * Remove pages from a PDF
@@ -1729,7 +1668,6 @@ export async function repairPdf(req, res) {
       return res.status(400).json({ error: 'Please upload a PDF file to repair.' });
     }
 
-    const { repairLevel = 'standard', rebuildCatalog = 'false' } = req.body;
     const timestamp = Date.now();
     const outputFilename = `repaired_${timestamp}.pdf`;
     const outputPath = path.join(OUTPUTS_DIR, outputFilename);

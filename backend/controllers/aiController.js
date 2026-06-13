@@ -2,30 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { PDFDocument } from 'pdf-lib';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { extractTextFromPdf } from '../utils/helpers.js';
-
-function parsePageRanges(rangeStr, totalPages) {
-  const pages = new Set();
-  if (!rangeStr) return pages;
-  
-  const parts = rangeStr.split(',').map(p => p.trim());
-  for (const part of parts) {
-    if (part.includes('-')) {
-      const [start, end] = part.split('-').map(Number);
-      if (!isNaN(start) && !isNaN(end) && start > 0 && end <= totalPages && start <= end) {
-        for (let p = start; p <= end; p++) {
-          pages.add(p);
-        }
-      }
-    } else {
-      const pageNum = Number(part);
-      if (!isNaN(pageNum) && pageNum > 0 && pageNum <= totalPages) {
-        pages.add(pageNum);
-      }
-    }
-  }
-  return pages;
-}
+import { extractTextFromPdf, parsePageRanges } from '../utils/helpers.js';
 
 export async function extractPdfText(req, res) {
   let tempFilePath = null;
@@ -177,7 +154,7 @@ export async function chatWithPdf(req, res) {
     // Initialize Generative AI
     // Note: The newer SDK might use new GoogleGenAI({ apiKey }) or standard initialization
     const ai = new GoogleGenerativeAI(key);
-    // Use gemini-1.5-flash for standard speedy processing
+    // Use gemini-3.5-flash for standard speedy processing
     const model = ai.getGenerativeModel({ model: 'gemini-3.5-flash' });
 
     // Construct the context prompt

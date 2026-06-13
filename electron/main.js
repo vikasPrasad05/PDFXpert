@@ -2,6 +2,7 @@ const { app, BrowserWindow, protocol } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
 const fs = require('fs');
+const http = require('http');
 
 let mainWindow;
 let backendProcess;
@@ -78,6 +79,22 @@ function registerAppProtocol() {
   });
 }
 
+function getNodeExecutable() {
+  if (app.isPackaged) {
+    // In packaged Windows app, look for a bundled node.exe next to the app
+    const bundledNode = path.join(process.resourcesPath, 'node.exe');
+    if (fs.existsSync(bundledNode)) {
+      console.log('Using bundled node.exe:', bundledNode);
+      return bundledNode;
+    }
+    // Fallback: try node from PATH (user must have Node installed)
+    console.warn('Bundled node.exe not found, falling back to system node.');
+    return process.platform === 'win32' ? 'node.exe' : 'node';
+  }
+  // In development, always use system node
+  return process.platform === 'win32' ? 'node.exe' : 'node';
+}
+
 function startBackend() {
   console.log('Starting PDFXpert backend...');
   let serverPath = path.join(__dirname, '..', 'backend', 'server.js');
@@ -87,20 +104,51 @@ function startBackend() {
     serverPath = serverPath.replace('app.asar', 'app.asar.unpacked');
   }
   
-  // Launch backend node process on port 3001
-  backendProcess = spawn('node', [serverPath], {
+  const nodeExec = getNodeExecutable();
+  console.log(`Spawning backend with: ${nodeExec} ${serverPath}`);
+
+  // Launch backend with a real Node.js process (not Electron binary)
+  backendProcess = spawn(nodeExec, [serverPath], {
     env: { ...process.env, PORT: '3001', NODE_ENV: 'production' },
-    stdio: 'inherit',
+    stdio: 'pipe', // pipe so we can log output
     shell: false
   });
 
+  backendProcess.stdout && backendProcess.stdout.on('data', (data) => {
+    console.log(`[Backend]: ${data.toString().trim()}`);
+  });
+  backendProcess.stderr && backendProcess.stderr.on('data', (data) => {
+    console.error(`[Backend Error]: ${data.toString().trim()}`);
+  });
   backendProcess.on('error', (err) => {
     console.error('Failed to start backend process:', err);
   });
-
   backendProcess.on('exit', (code) => {
     console.log(`Backend process exited with code ${code}`);
   });
+}
+
+// Wait for backend to be ready before loading the main window
+function waitForBackend(callback, retries = 30, interval = 500) {
+  http.get('http://localhost:3001/health', (res) => {
+    if (res.statusCode === 200) {
+      console.log('Backend is ready!');
+      callback();
+    } else {
+      retryBackend(callback, retries, interval);
+    }
+  }).on('error', () => {
+    retryBackend(callback, retries, interval);
+  });
+}
+
+function retryBackend(callback, retries, interval) {
+  if (retries <= 0) {
+    console.error('Backend failed to start after maximum retries.');
+    callback(); // Load anyway so user sees the app (will show connection error)
+    return;
+  }
+  setTimeout(() => waitForBackend(callback, retries - 1, interval), interval);
 }
 
 function createWindow() {
@@ -159,9 +207,17 @@ app.whenReady().then(() => {
   // Register app:// scheme routing
   registerAppProtocol();
   
-  // Launch processes
-  startBackend();
-  createWindow();
+  if (isDev) {
+    // In dev mode, backend is already started by concurrently (npm run dev:backend).
+    // DO NOT spawn another backend — it would cause EADDRINUSE on port 3001.
+    createWindow();
+  } else {
+    // In production, start backend and wait for it to be healthy before opening window
+    startBackend();
+    waitForBackend(() => {
+      createWindow();
+    });
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

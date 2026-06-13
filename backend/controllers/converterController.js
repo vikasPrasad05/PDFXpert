@@ -19,7 +19,6 @@ export async function convertToPdf(req, res) {
       mergeFiles = 'false', 
       pageRange = 'all', 
       customRange = '', 
-      includeComments = 'false', 
       optimizeImages = 'false',
       password = '',
       excelOrientation = 'auto'

@@ -13,6 +13,8 @@
     "dev": "concurrently --kill-others \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:electron\"",
     "build:frontend": "cd frontend && npm run build",
     "build:electron": "npm run build:frontend && electron-builder",
+    "build:win": "npm run build:frontend && electron-builder --win --x64",
+    "build:win-portable": "npm run build:frontend && electron-builder --win portable --x64",
     "start": "node backend/server.js"
   },
   "keywords": [],
@@ -21,8 +23,7 @@
   "devDependencies": {
     "concurrently": "^9.1.0",
     "electron": "^33.2.1",
-    "electron-builder": "^24.13.3",
-    "wait-on": "^8.0.1"
+    "electron-builder": "^24.13.3"
   },
   "build": {
     "appId": "com.davlabs.pdfxpert",
@@ -39,13 +40,30 @@
       "!backend/devDependencies",
       "package.json"
     ],
+    "extraResources": [
+      {
+        "from": "build-resources/node.exe",
+        "to": "node.exe"
+      }
+    ],
     "asar": true,
     "asarUnpack": [
       "backend/**/*"
     ],
     "win": {
       "target": [
-        "nsis"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "frontend/public/logo.png"
     },

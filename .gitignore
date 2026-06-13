@@ -26,3 +26,6 @@ uploads/outputs/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Build resources (large binaries - download before building)
+build-resources/node.exe
